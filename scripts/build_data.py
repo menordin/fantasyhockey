@@ -61,6 +61,7 @@ def fetch(url, headers=None, cache_name=None, ttl=CACHE_TTL):
         with open(path, "rb") as f:
             return f.read()
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", **(headers or {})})
+    why = ""
     for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
@@ -71,10 +72,12 @@ def fetch(url, headers=None, cache_name=None, ttl=CACHE_TTL):
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
+            why = f"HTTP {e.code}"
             time.sleep(1 + attempt)
-        except Exception:
+        except Exception as e:
+            why = repr(e)
             time.sleep(1 + attempt)
-    print("  ! failed:", url, file=sys.stderr)
+    print(f"  ! failed ({why}):", url, file=sys.stderr)
     if os.path.exists(path):   # fall back to the last good download rather than dropping the source
         print("    using stale cache", file=sys.stderr)
         with open(path, "rb") as f:
@@ -133,14 +136,69 @@ def load_moneypuck():
     return sk, go, tm
 
 
+stats_api_down = False
+
+
 def nhl_stats(kind, report, season):
+    """Counting stats by player id. api.nhle.com turns away some hosts (GitHub's runners among them);
+    the team pages on api-web.nhle.com are the backup."""
+    global stats_api_down
+    if not stats_api_down:
+        rows = nhl_stats_api(kind, report, season)
+        if rows is not None:
+            return rows
+        stats_api_down = True
+        print("  api.nhle.com unavailable, using team stats from api-web.nhle.com")
+    return club_stats(kind, season)
+
+
+def club_stats(kind, season):
+    """Same row format as api.nhle.com, summed over teams for traded players. The team pages have no
+    power-play or short-handed points: past seasons take them from the previous build, and
+    skater_season() estimates the rest from MoneyPuck."""
+    out = {}
+    for t in TEAMS + (["ARI"] if season < 2024 else []):
+        d = fetch_json(f"https://api-web.nhle.com/v1/club-stats/{t}/{season}{season + 1}/2",
+                       ttl=TTL["cur_nhl"] if season == SEASON else TTL["past"]) or {}
+        for s in d.get("skaters" if kind == "skater" else "goalies", []):
+            if kind == "skater":
+                row = {"gamesPlayed": s["gamesPlayed"], "goals": s["goals"], "assists": s["assists"], "points": s["points"],
+                       "plusMinus": s["plusMinus"], "penaltyMinutes": s["penaltyMinutes"], "ppGoals": s["powerPlayGoals"],
+                       "gameWinningGoals": s["gameWinningGoals"], "shots": s["shots"],
+                       "_toi": s["avgTimeOnIcePerGame"] * s["gamesPlayed"]}
+            else:
+                row = {"gamesPlayed": s["gamesPlayed"], "gamesStarted": s["gamesStarted"], "wins": s["wins"],
+                       "losses": s["losses"], "otLosses": s.get("overtimeLosses") or 0, "shutouts": s["shutouts"],
+                       "shotsAgainst": s["shotsAgainst"], "saves": s["saves"], "goalsAgainst": s["goalsAgainst"],
+                       "timeOnIce": s["timeOnIce"]}
+            tot = out.setdefault(s["playerId"], dict.fromkeys(row, 0))
+            for k, v in row.items():
+                tot[k] += v
+    for row in out.values():
+        if kind == "skater":
+            row["timeOnIcePerGame"] = safe_div(row.pop("_toi"), row["gamesPlayed"]) or 0
+        else:
+            row["savePct"] = safe_div(row["saves"], row["shotsAgainst"])
+            row["goalsAgainstAverage"] = safe_div(row["goalsAgainst"] * 3600, row["timeOnIce"])
+    if kind == "skater" and season < SEASON:
+        for p in previous_players():
+            s = (p.get("seasons") or {}).get(str(season))
+            if s and p["id"] in out and "ppp" in s:
+                out[p["id"]].update(ppPoints=s["ppp"], shPoints=s["shp"])
+    print(f"  club stats {season}: {len(out)} {kind}s")
+    return out
+
+
+def nhl_stats_api(kind, report, season):
     sid = f"{season}{season + 1}"
     out, start = [], 0
     while True:
         url = (f"https://api.nhle.com/stats/rest/en/{kind}/{report}?limit=100&start={start}"
                f"&sort=playerId&cayenneExp=seasonId={sid}%20and%20gameTypeId=2")
         d = fetch_json(url, ttl=TTL["cur_nhl"] if season == SEASON else TTL["past"])
-        if not d or not d.get("data"):
+        if d is None:
+            return None
+        if not d.get("data"):
             break
         out += d["data"]
         start += 100
@@ -288,9 +346,9 @@ def skater_season(mp, nhl, rt):
         "hit": int(f(a["I_F_hits"])),
         "blk": int(f(a["shotsBlockedByPlayer"])),
         "fow": int(f(a["faceoffsWon"])), "fol": int(f(a["faceoffsLost"])),
-        "ppp": int(nhl["ppPoints"]) if nhl else int(f(pp.get("I_F_points"))),
+        "ppp": int(nhl["ppPoints"]) if nhl and "ppPoints" in nhl else int(f(pp.get("I_F_points"))),
         "ppg": int(nhl["ppGoals"]) if nhl else int(f(pp.get("I_F_goals"))),
-        "shp": int(nhl["shPoints"]) if nhl else 0,
+        "shp": int(nhl["shPoints"]) if nhl and "shPoints" in nhl else int(f((mp.get("4on5") or {}).get("I_F_points"))),
         "gwg": int(nhl["gameWinningGoals"]) if nhl else 0,
         "pm": int(nhl["plusMinus"]) if nhl else 0,
         "tk": int(f(a["I_F_takeaways"])),
@@ -605,6 +663,9 @@ def main():
     lg = league_rates({k: v for k, v in seasons_all.items()}, positions)
     lg_sv_num = sum(g["saves"] for y in HIST for g in nhl_gl[y].values())
     lg_sv_den = sum(g["shotsAgainst"] for y in HIST for g in nhl_gl[y].values())
+    if not lg_sv_den:
+        print("ABORT, keeping existing data: no goalie stats", file=sys.stderr)
+        sys.exit(2)
     lg_sv = lg_sv_num / lg_sv_den
     roles = season_roles(seasons_all, positions)
 
@@ -695,7 +756,7 @@ def main():
             if not cur and nhl_sum[SEASON].get(pid):
                 n = nhl_sum[SEASON][pid]
                 cur = {"gp": n["gamesPlayed"], "g": n["goals"], "a": n["assists"], "p": n["points"], "sog": n["shots"],
-                       "ppp": n["ppPoints"], "shp": n["shPoints"], "gwg": n["gameWinningGoals"], "pm": n["plusMinus"],
+                       "ppp": n.get("ppPoints", 0), "shp": n.get("shPoints", 0), "gwg": n["gameWinningGoals"], "pm": n["plusMinus"],
                        "pim": n["penaltyMinutes"], "toi": r(n["timeOnIcePerGame"] / 60, 2)}
             if cur:
                 cur.pop("_e5", None)

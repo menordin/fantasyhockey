@@ -3,28 +3,24 @@
 name: GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  push:                  # main is published; other branches only get a test build
   schedule:
     - cron: '17 * * * *'   # hourly; GitHub may start it late
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      site: ${{ steps.site.outcome }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,7 +39,7 @@ jobs:
 
       - name: Refresh data
         id: data
-        continue-on-error: true
+        continue-on-error: ${{ github.ref == 'refs/heads/main' }}
         run: python3 scripts/build_data.py
 
       - uses: actions/cache/save@v6
@@ -69,6 +65,16 @@ jobs:
         with:
           path: _site
 
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.site == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        if: steps.site.outcome == 'success'
         uses: actions/deploy-pages@v5

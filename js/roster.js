@@ -1,6 +1,7 @@
 // Committed roster (mirrors the real league) vs sandbox (committed + hypothetical moves).
 import { state, update, CATS } from './store.js';
 import { D } from './data.js';
+import { valueLine } from './season.js';
 
 export function applyOps(base, ops) {
   const set = new Set(base);
@@ -40,12 +41,13 @@ export function totals(ids) {
   let sa = 0, sv = 0, ga = 0, ggp = 0;
   for (const id of ids) {
     const p = D.byId.get(id);
-    if (!p?.proj) continue;
+    const line = p && valueLine(p);
+    if (!line) continue;
     if (p.pos === 'G') {
-      for (const k of ['w', 'sv', 'ga', 'so', 'gs']) t[k] += p.proj[k] || 0;
-      sa += p.proj.sa || 0; sv += p.proj.sv || 0; ga += p.proj.ga || 0; ggp += p.proj.gp || 0;
+      for (const k of ['w', 'sv', 'ga', 'so', 'gs']) t[k] += line[k] || 0;
+      sa += line.sa || 0; sv += line.sv || 0; ga += line.ga || 0; ggp += line.gp || 0;
     } else {
-      for (const c of CATS) if (c.grp === 'S') t[c.key] += p.proj[c.key] || 0;
+      for (const c of CATS) if (c.grp === 'S') t[c.key] += line[c.key] || 0;
     }
   }
   t.svp = sa ? sv / sa * 100 : null;

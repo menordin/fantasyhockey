@@ -2,6 +2,7 @@
 import { D } from '../data.js';
 import { esc, fmt } from '../format.js';
 import { luck, trend, paceGap, injuryInfo } from '../analysis.js';
+import { inSeason } from '../season.js';
 import { valueOf, adpNote } from '../value.js';
 import { state, CATS } from '../store.js';
 import { teamChip, injBadge, posLabel, flagChip, secChip, ppChip, catFmt } from '../ui.js';
@@ -17,6 +18,13 @@ function leagueScores(label) {
   if (!key || L.projOnlyScored === false) return true;
   const c = L.cats[key];
   return L.format === 'points' ? !!c.pts : c.on && !!c.w;
+}
+
+// this season to date, then recent form (the feed for recent games has no advanced stats)
+function currentRows(p, cols) {
+  const recent = s => (s && { ...s, sh: s.sog ? s.g / s.sog * 100 : null, team: p.team });
+  return [[`${D.meta.season} to date`, p.cur], ['Last 30 days', recent(p.l30)], ['Last 15 days', recent(p.l15)]].filter(r => r[1])
+    .map(([l, s]) => `<tr class="cur"><th>${l}</th>${cols.map(c => `<td>${c[1](s)}</td>`).join('')}</tr>`);
 }
 
 function skaterSeasons(p) {
@@ -40,7 +48,7 @@ function skaterSeasons(p) {
     const s = p.seasons?.[k];
     return `<tr><th>${D.meta.hist[i]}</th>${s ? cols.map(c => `<td>${c[1](s)}</td>`).join('') : `<td colspan="${cols.length}" class="muted">Did not play in the NHL</td>`}</tr>`;
   });
-  if (p.cur) rows.push(`<tr class="cur"><th>${D.meta.season} to date</th>${cols.map(c => `<td>${c[1](p.cur)}</td>`).join('')}</tr>`);
+  rows.push(...currentRows(p, cols));
   const pr = p.proj;
   if (pr) {
     const cells = {
@@ -61,7 +69,7 @@ function goalieSeasons(p) {
     const s = p.seasons?.[k];
     return `<tr><th>${D.meta.hist[i]}</th>${s ? cols.map(c => `<td>${c[1](s)}</td>`).join('') : `<td colspan="${cols.length}" class="muted">Did not play in the NHL</td>`}</tr>`;
   });
-  if (p.cur) rows.push(`<tr class="cur"><th>${D.meta.season} to date</th>${cols.map(c => `<td>${c[1](p.cur)}</td>`).join('')}</tr>`);
+  rows.push(...currentRows(p, cols));
   if (p.proj) rows.push(`<tr class="proj"><th>${D.meta.season} projection</th>${cols.map(c => `<td>${c[0] === 'GSAx' ? '—' : !leagueScores(c[0]) ? UNSCORED : c[1]({ ...p.proj, team: p.team })}</td>`).join('')}</tr>`);
   return `<div class="tablewrap"><table class="grid compact seasons"><thead><tr><th>Season</th>${cols.map(c => `<th title="${esc(c[2] || '')}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
@@ -110,7 +118,7 @@ export function renderProfile(p) {
         </div>
       </div>
       <div class="pvalue">
-        ${v ? `<div class="big">#${v.rank}</div><div class="muted small">your league rank</div>
+        ${v ? `<div class="big">#${v.rank}</div><div class="muted small">your league rank${inSeason() ? ' this season' : ''}</div>
         <div>Value ${fmt.num(v.vorp, state.league.format === 'points' ? 0 : 2)} <span class="muted small">over repl. ${v.bestPos}</span></div>` : '<div class="muted">No projection</div>'}
         ${adp ? `<div class="adp ${adp.kind}">${esc(adp.text)}</div>` : p.adp ? '' : '<div class="muted small">No ADP</div>'}
         <div class="btnrow">
@@ -127,7 +135,7 @@ export function renderProfile(p) {
     </section>` : ''}
 
     <section class="card">
-      <h3>Last 3 seasons + ${D.meta.season} projection</h3>
+      <h3>${inSeason() ? 'This season and last 3' : `Last 3 seasons + ${D.meta.season} projection`}</h3>
       ${p.pos === 'G' ? goalieSeasons(p) : skaterSeasons(p)}
       ${zCells ? `<div class="zrow"><span class="muted small">Category impact (z-score in your league):</span>${zCells}</div>` : ''}
     </section>

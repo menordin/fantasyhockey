@@ -36,7 +36,7 @@ export function draftState() {
 }
 
 function available(taken) {
-  return D.players.filter(p => p.proj && !taken.has(p.id) && valueOf(p)).sort((a, b) => valueOf(b).vorp - valueOf(a).vorp);
+  return D.players.filter(p => !taken.has(p.id) && valueOf(p)).sort((a, b) => valueOf(b).vorp - valueOf(a).vorp);
 }
 
 function row(p, ds, showPos = true) {

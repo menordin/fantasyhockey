@@ -1,17 +1,18 @@
 // Player value under the user's league settings (not generic rankings).
-//  - points leagues: projected fantasy points
+// Stat lines come from season.js: preseason projections before the season, expected play from here on ("now") during it.
+//  - points leagues: fantasy points
 //  - category leagues (H2H / roto): weighted z-scores against the draftable pool; ratio cats volume-weighted
 // Then value over replacement (VORP) by simulating how many players the league's slots actually consume.
 import { CATS, state } from './store.js';
 import { D } from './data.js';
 import { usable } from './slots.js';
+import { valueLine, VALUE_SRC } from './season.js';
 
-let cache = { key: null, res: null };
+const cache = new Map();   // stat source -> { key, res }
+let src = 'proj';          // the source being computed
 
-export function statOf(p, k) {
-  const pr = p.proj;
-  if (!pr) return 0;
-  return pr[k] ?? 0;
+function statOf(p, k) {
+  return valueLine(p, src)?.[k] ?? 0;
 }
 
 function activeCats(L) {
@@ -41,14 +42,15 @@ function zScores(pool, cats, all) {
   return out;
 }
 
-export function computeValues() {
+export function computeValues(source = VALUE_SRC()) {
   const L = state.league;
   const key = JSON.stringify([L.format, L.teams, L.slots, L.cats, L.goalieDiscount, D.meta.generated, D.players.length]);
-  if (cache.key === key) return cache.res;
+  if (cache.get(source)?.key === key) return cache.get(source).res;
+  src = source;
 
   const cats = activeCats(L);
   // players who can't fill any starting slot in this league (e.g. goalies with 0 G slots) have no value
-  const all = D.players.filter(p => p.proj && usable(p, L.slots));
+  const all = D.players.filter(p => valueLine(p, src) && usable(p, L.slots));
   const skCats = cats.filter(c => c.grp === 'S');
   const gCats = cats.filter(c => c.grp === 'G');
   const T = L.teams;
@@ -126,11 +128,12 @@ export function computeValues() {
   for (const pos of ['C', 'LW', 'RW', 'D', 'G']) {
     ranked.filter(([id]) => D.byId.get(id).elig.includes(pos)).forEach(([, r], i) => { (r.posRank ??= {})[pos] = i + 1; });
   }
-  cache = { key, res: { values: res, repl, cats, taken } };
-  return cache.res;
+  const out = { values: res, repl, cats, taken };
+  cache.set(source, { key, res: out });
+  return out;
 }
 
-export const valueOf = p => (p ? computeValues().values.get(p.id) : undefined);
+export const valueOf = (p, source) => (p ? computeValues(source).values.get(p.id) : undefined);
 
 export function adpNote(p) {
   const v = valueOf(p);

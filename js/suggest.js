@@ -5,6 +5,7 @@ import { state, CATS, subscribe } from './store.js';
 import { valueOf, adpNote } from './value.js';
 import { luck, trend, injuryInfo, balance } from './analysis.js';
 import { committed, totals } from './roster.js';
+import { inSeason } from './season.js';
 import { allocate, pickSlot, START_SLOTS, usable } from './slots.js';
 
 const pts = () => state.league.format === 'points';
@@ -19,10 +20,15 @@ export function unavailableIds() {
 
 // Free-agent pool approximation: not on my roster, not known-taken, and (optionally) not near-universally owned.
 export function freeAgents() {
+  return freePool((state.suggest?.hideOwned ?? true) ? 85 : 100)
+    .filter(p => !inSeason() || p.l15 || injuryInfo(p));   // not playing and not hurt: scratched or in the minors
+}
+
+// Everyone not on my roster, not known to be taken, and rostered in at most maxOwn % of ESPN leagues.
+export function freePool(maxOwn) {
   const mine = new Set(committed());
   const un = unavailableIds();
-  const hideOwned = state.suggest?.hideOwned ?? true;
-  return D.players.filter(p => p.proj && valueOf(p) && !p.offRoster && !mine.has(p.id) && !un.has(p.id) && !(hideOwned && (p.own ?? 0) >= 85));
+  return D.players.filter(p => valueOf(p) && !p.offRoster && !mine.has(p.id) && !un.has(p.id) && !(maxOwn < 100 && (p.own ?? 0) >= maxOwn));
 }
 
 function activeCountingCats() {
@@ -80,7 +86,7 @@ function roleReasons(p) {
 function gamesIn(team, weekIdx) { return D.teamGamesByWeek[team]?.[weekIdx] || 0; }
 function playoffGames(team) { return playoffWeeks().reduce((s, w) => s + gamesIn(team, w - 1), 0); }
 
-function sharesSlot(a, b) {
+export function sharesSlot(a, b) {
   if (a.pos === 'G' || b.pos === 'G') return a.pos === b.pos;
   if (a.elig.some(e => b.elig.includes(e))) return true;
   return (state.league.slots.UTIL || 0) > 0;   // any skater can fill UTIL
@@ -106,7 +112,7 @@ export function rosterSuggestions() {
 
 function buildRosterSuggestions() {
   const ids = committed();
-  const all = ids.map(id => D.byId.get(id)).filter(p => p?.proj);
+  const all = ids.map(id => D.byId.get(id)).filter(p => valueOf(p) || p?.proj);
   const dead = all.filter(p => !usable(p));      // e.g. goalies in a league with 0 G slots
   const mine = all.filter(p => usable(p));
   if (mine.length < 5) return { ready: false, items: [] };
@@ -171,7 +177,7 @@ function buildRosterSuggestions() {
 
   // 3. buy-low trade targets (may be on other teams in your league)
   const myIds = new Set(ids);
-  const buys = D.players.filter(p => p.proj && !myIds.has(p.id) && luck(p)?.kind === 'good' && valueOf(p)?.rank <= state.league.teams * 8)
+  const buys = D.players.filter(p => valueOf(p) && !myIds.has(p.id) && luck(p)?.kind === 'good' && valueOf(p)?.rank <= state.league.teams * 8)
     .sort((a, b) => v(b) - v(a)).slice(0, 4);
   const un = unavailableIds();
   const draftedBy = new Map(state.draft.picks.map((pk, i) => [pk.id, i + 1]));

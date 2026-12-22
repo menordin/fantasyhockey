@@ -3,6 +3,7 @@
 A web app for fantasy hockey drafting and in-season roster management. Static front end (no build step) plus a tiny Python server that keeps the data fresh.
 
 - **Suggestions**: automatic add/drop upgrades, sell-high / regression watch, buy-low trade targets, injury/IR moves, next-week streamers, playoff-schedule swaps and division-balance fixes, each with its reasoning and a one-click “Try in sandbox”. Draft mode shows a suggested pick with reasons.
+- **Pickups**: the best players who are probably free, by this season's play under your scoring, with season/30/15-day stats, fantasy points per game, upcoming games and reasons.
 - **Players / stats dashboard**: 3 seasons of advanced stats (CF%, xGF%, ixG, TOI, PP TOI, SH%, on-ice SH%/SV%, PDO), the current-season projection, luck/regression indicators vs career norms, 3-year trend vs projection gaps, height/weight with unit toggle.
 - **Team context pane** (docked, or popped out into its own window and kept in sync): projected lines and pairs, PP1/PP2, injuries with return timeline and usage-cliff risk, role security (seasons held and threats), team outlook tag with distortion note and freshness, high/low-event environment.
 - **Schedule**: games per fantasy week for every team and for your roster, playoff weeks highlighted, light-week warnings, game times in any timezone (default Europe/Helsinki).
@@ -63,6 +64,8 @@ Manual context the feeds don't provide goes in `data/overrides.json`:
 ## How the numbers are made
 
 - **Projection**: 3-season weighted (5/4/3) per-60 rates, regressed toward the league mean for the position group, age curve, projected TOI and PP TOI, games-played from availability history minus current injury games. Goals = shots × regressed shooting %. Goalies: regressed SV%, starts share, team-adjusted win rate.
+- **In-season value** (`js/season.js`): once games are played, value uses this season's games, the last 30 days counted twice, and the preseason projection as 20 games.
+- **Default scoring** (`js/store.js`): points league with G 1.5, A 1, HAT 3, HIT 0.1, BLK 0.1, W 2, GA -0.8, SV 0.1, SO 4; 8 teams with 8 F, 6 D, 2 G and 7 bench.
 - **Value**: points leagues use fantasy points; category leagues use weighted z-scores against the draftable pool (ratio cats volume-weighted), then value over replacement by position after simulating every team's slots. Goalie value gets an adjustable volatility discount (League settings, default 25%).
 - **Lines / PP units**: derived from last season's TOI and PP TOI with the current roster, not scraped line combinations. They are a strong baseline; training-camp changes won't show until players log NHL minutes.
 - **Team outlook**: points % (blends in the current season as games accrue) + 5v5 xG% + core age.

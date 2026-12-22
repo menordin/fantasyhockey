@@ -45,6 +45,11 @@ const ACTION = {
 };
 
 const CHANGE = {
+  'players-stats': 'Which stats the table shows. Value and rank follow this season unless you pick the projection.',
+  'players-pergame': 'Show counting stats per game instead of totals.',
+  'pick:pos': 'Only players eligible at this position.',
+  'pick:sort': 'Best overall uses the whole season with extra weight on the last 30 days. Hottest uses the last 15 days only.',
+  'pick:own': 'Players rostered in many ESPN leagues are probably taken in yours too.',
   'filter:players:q': 'Filter by player name.',
   'filter:players:pos': 'Filter by position eligibility. Multi-position players appear under each position.',
   'filter:players:team': 'Show one NHL team.',
@@ -127,6 +132,7 @@ const CLASS = [
 ];
 
 const NAV = {
+  pickups: 'The best players who are probably free in your league, based on this season’s play.',
   players: 'Every player with league-specific value, projections, luck and trend signals.',
   suggestions: 'Automatic roster suggestions, each with the reasoning behind it.',
   draft: 'Draft assistant: suggested pick, best available by position, value vs ADP, scarcity warnings.',

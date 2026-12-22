@@ -11,6 +11,8 @@ import * as schedule from './views/schedule.js';
 import * as league from './views/league.js';
 import * as settings from './views/settings.js';
 import * as suggestions from './views/suggestions.js';
+import * as pickups from './views/pickups.js';
+import { inSeason } from './season.js';
 import * as help from './views/help.js';
 import { fetchVersion, detectProxy } from './host.js';
 import { applyHelp } from './help.js';
@@ -19,6 +21,7 @@ import { tzOptions } from './views/settings.js';
 
 const VIEWS = {
   players: { label: 'Players', render: players.render },
+  pickups: { label: 'Pickups', render: pickups.render },
   suggestions: { label: 'Suggestions', render: suggestions.render },
   draft: { label: 'Draft', render: draft.render },
   sandbox: { label: 'Sandbox', render: sandboxV.render },
@@ -28,7 +31,7 @@ const VIEWS = {
   settings: { label: 'Display', render: settings.render },
   help: { label: 'Help', render: help.render },
 };
-const ACTIONS = { ...help.actions, ...suggestions.actions, ...draft.actions, ...sandboxV.actions, ...schedule.actions, ...league.actions, ...settings.actions };
+const ACTIONS = { ...help.actions, ...pickups.actions, ...suggestions.actions, ...draft.actions, ...sandboxV.actions, ...schedule.actions, ...league.actions, ...settings.actions };
 
 const params = new URLSearchParams(location.search);
 const POPOUT = params.get('pane') === 'team';
@@ -44,16 +47,20 @@ const viewBadge = k => badge(k === 'commit' ? state.roster.ops.length : k === 's
 const navLink = k => `<a href="#${k}" class="${view() === k ? 'on' : ''}" ${view() === k ? 'aria-current="page"' : ''}>${VIEWS[k].label}${viewBadge(k)}</a>`;
 
 // Phone navigation: four pages used most in the bottom bar, the rest in the More sheet.
-const TABS = { players: ['Players', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.2.8 3.5 2.7 3.5 5.6"/>'],
+// Pickups takes the Draft tab's place once the season starts.
+const TAB_ICONS = {
+  pickups: ['Pickups', '<circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-4 3-6 7-6 1.5 0 2.8.3 4 .8M18 14v7M14.5 17.5h7"/>'],
+  players: ['Players', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.2.8 3.5 2.7 3.5 5.6"/>'],
   suggestions: ['Suggest', '<path d="M9 18h6M10 21h4M8.5 15C6.5 13.7 5.5 11.8 5.5 9.5a6.5 6.5 0 0 1 13 0c0 2.3-1 4.2-3 5.5z"/>'],
   draft: ['Draft', '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>'],
   sandbox: ['Sandbox', '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>'] };
+const tabs = () => (inSeason() ? ['players', 'pickups', 'suggestions', 'sandbox'] : ['players', 'suggestions', 'draft', 'sandbox']);
 const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 function tabbar() {
-  const v = view();
-  return `${Object.entries(TABS).map(([k, [label, d]]) => `<a href="#${k}" class="${v === k ? 'on' : ''}" ${v === k ? 'aria-current="page"' : ''}>${icon(d)}<span>${label}</span>${viewBadge(k)}</a>`).join('')}
-    <button data-action="more-open" class="${TABS[v] ? '' : 'on'}" aria-haspopup="dialog">${icon('<path d="M4 7h16M4 12h16M4 17h16"/>')}<span>${TABS[v] ? 'More' : VIEWS[v].label}</span>${viewBadge('commit')}</button>`;
+  const v = view(), main = tabs().includes(v);
+  return `${tabs().map(k => [k, ...TAB_ICONS[k]]).map(([k, label, d]) => `<a href="#${k}" class="${v === k ? 'on' : ''}" ${v === k ? 'aria-current="page"' : ''}>${icon(d)}<span>${label}</span>${viewBadge(k)}</a>`).join('')}
+    <button data-action="more-open" class="${main ? '' : 'on'}" aria-haspopup="dialog">${icon('<path d="M4 7h16M4 12h16M4 17h16"/>')}<span>${main ? 'More' : VIEWS[v].label}</span>${viewBadge('commit')}</button>`;
 }
 
 function renderMore() {
@@ -61,7 +68,7 @@ function renderMore() {
   if (!moreOpen) { if (dlg.open) dlg.close(); return; }
   const s = state.settings;
   dlg.innerHTML = `<div class="row between"><h2>More</h2><button data-action="more-close" aria-label="Close">✕</button></div>
-    <nav>${Object.keys(VIEWS).filter(k => !TABS[k]).map(navLink).join('')}</nav>
+    <nav>${Object.keys(VIEWS).filter(k => !tabs().includes(k)).map(navLink).join('')}</nav>
     <h4>Quick settings</h4>
     <label class="tz"><span>Timezone</span><select data-change="set:tz">${tzOptions(s.tz)}</select></label>
     <div class="btnrow"><button data-action="toggle-height">Height: ${s.height === 'cm' ? 'cm' : 'ft-in'}</button><button data-action="toggle-weight">Weight: ${s.weight}</button></div>`;
@@ -222,6 +229,9 @@ function handleChange(e) {
   if (e.type === 'input' && !textual) return;
   if (e.type === 'change' && textual) return;
   if (key.startsWith('filter:')) players.onChange(key, el.value);
+  else if (key.startsWith('pick:')) pickups.onChange(key, el);
+  else if (key === 'players-stats') update(s => { s.ui.playerStats = el.value; });
+  else if (key === 'players-pergame') update(s => { s.ui.playerPerGame = el.checked; });
   else if (key === 'pane-team') update(s => { s.ui.team = el.value; });
   else if (/^(w|league|slot|cat-on|espn):/.test(key) || key === 'po-week' || key === 'proj-only-scored') league.onChange(key, el);
   else if (key.startsWith('set:')) settings.onChange(key, el);

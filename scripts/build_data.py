@@ -277,6 +277,30 @@ def load_schedule():
 ESPN_SLOTS = {0: "C", 1: "LW", 2: "RW", 4: "D", 5: "G"}
 
 
+# ESPN stat ids (checked against our own season totals by scripts/data_summary.py)
+ESPN_STATS = {
+    "S": {"gp": 30, "g": 13, "a": 14, "p": 16, "ppp": 38, "shp": 39, "gwg": 22, "pm": 15, "pim": 17, "sog": 29, "hit": 31, "blk": 32, "fow": 23},
+    "G": {"gp": 30, "gs": 0, "w": 1, "l": 2, "otl": 9, "so": 7, "sa": 3, "sv": 6, "ga": 4},
+}
+
+
+def espn_split(pl, prefix):
+    """One stat split of this season: 00 = to date, 02 = last 15 days, 03 = last 30 days. None without games."""
+    st = next((s.get("stats") or {} for s in pl.get("stats") or [] if s.get("id") == f"{prefix}{SEASON + 1}"), {})
+    if not st.get("30"):
+        return None
+    goalie = 5 in pl.get("eligibleSlots", [])
+    out = {k: int(st.get(str(i), 0)) for k, i in ESPN_STATS["G" if goalie else "S"].items()}
+    if goalie:
+        out["svp"] = r(st["11"] * 100, 2) if out["sa"] and "11" in st else None
+        out["gaa"] = r(st.get("10"), 2)
+    else:
+        if "28" in st:
+            out["ht"] = int(st["28"])
+        out["toi"] = r(st["27"] / 60, 2) if "27" in st else None
+    return out
+
+
 def load_espn():
     filt = json.dumps({"players": {"limit": 1500, "sortDraftRanks": {"sortPriority": 100, "sortAsc": True, "value": "STANDARD"}}})
     d = fetch_json(f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{SEASON + 1}/segments/0/leaguedefaults/1?view=kona_player_info",
@@ -292,6 +316,8 @@ def load_espn():
             "adp": r(adp, 1) if adp and adp < 250 else None,
             "own": r(own.get("percentOwned"), 1),
             "espnStatus": pl.get("injuryStatus"),
+            "ownChg": r(own.get("percentChange"), 1),
+            "season": espn_split(pl, "00"), "l15": espn_split(pl, "02"), "l30": espn_split(pl, "03"),
         })
     inj = {}
     d = fetch_json("https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/injuries", cache_name="espn_injuries.json", ttl=TTL["injuries"]) or {}
@@ -711,6 +737,10 @@ def main():
         rec["adp"] = e.get("adp")
         rec["espnId"] = e.get("espnId")
         rec["own"] = e.get("own")
+        rec["ownChg"] = e.get("ownChg")
+        for k in ("l15", "l30"):
+            if e.get(k) and ("gs" in e[k]) == (p["pos"] == "G"):
+                rec[k] = e[k]
         if inj:
             inj = dict(inj, gamesMissed=miss)
             rec["inj"] = inj
@@ -759,6 +789,10 @@ def main():
                        "ppp": n.get("ppPoints", 0), "shp": n.get("shPoints", 0), "gwg": n["gameWinningGoals"], "pm": n["plusMinus"],
                        "pim": n["penaltyMinutes"], "toi": r(n["timeOnIcePerGame"] / 60, 2)}
             if cur:
+                if "ppPoints" not in nhl_sum[SEASON].get(pid, {}) and e.get("season") and "ppp" in e["season"]:
+                    cur.update(ppp=e["season"]["ppp"], shp=e["season"]["shp"])   # exact, unlike the MoneyPuck estimate
+                if "ht" in (e.get("season") or {}):
+                    cur["ht"] = e["season"]["ht"]
                 cur.pop("_e5", None)
                 rec["cur"] = cur
             rec["last"] = hist.get(2025) or (hist[max(hist)] if hist else None)

@@ -3,6 +3,7 @@ import { D, playoffWeeks } from '../data.js';
 import { esc, fmt, normName } from '../format.js';
 import { state, update, CATS } from '../store.js';
 import { valueOf } from '../value.js';
+import { valueLine, inSeason } from '../season.js';
 import { disparityFlags, balance } from '../analysis.js';
 import { plink, teamChip, injBadge, posLabel, ppChip, flagChip, catFmt, toast } from '../ui.js';
 import { sandbox, committed, totals, addOp, removeOp, commitOps, describeOp } from '../roster.js';
@@ -116,7 +117,7 @@ export function render() {
             <tbody>${rosterRows.map(p => `<tr class="${before.includes(p.id) ? '' : 'added'}">
               <td class="c-lead"><input type="checkbox" data-change="trade-out" value="${p.id}" ${tOut.includes(p.id) ? 'checked' : ''} aria-label="Trade away ${esc(p.name)}"></td>
               <td class="c-main">${plink(p)} ${injBadge(p)} ${ppChip(p.role)}</td><td>${teamChip(p.team)}</td><td>${posLabel(p)}</td><td class="tiny">${esc(div(p.id))}</td>
-              <td class="num" data-l="GP">${fmt.num(p.proj?.gp)}</td><td class="num"${p.pos === 'G' ? '' : ' data-l="P"'}>${p.pos === 'G' ? fmt.num(p.proj?.w) + ' W' : fmt.num(p.proj?.p)}</td>
+              <td class="num" data-l="GP">${fmt.num(valueLine(p)?.gp)}</td><td class="num"${p.pos === 'G' ? '' : ' data-l="P"'}>${p.pos === 'G' ? fmt.num(valueLine(p)?.w) + ' W' : fmt.num(valueLine(p)?.p)}</td>
               <td class="num strong" data-l="Value">${fmt.num(valueOf(p)?.vorp, 1)}</td>
               <td>${before.includes(p.id) ? '' : '<span class="badge good">new</span>'}${disparityFlags(p).length ? `<span class="badge warn" title="${esc(disparityFlags(p).map(f => f.text).join('\n'))}">flag</span>` : ''}</td>
               <td class="c-act"><button class="sm" data-action="sb-drop" data-id="${p.id}">Drop</button></td></tr>`).join('')}</tbody></table></div>`
@@ -126,7 +127,7 @@ export function render() {
         </section>
       </div>
       <aside>
-        <section class="card"><h3>Projected impact by category</h3>${impactTable(before, after)}</section>
+        <section class="card"><h3>Projected impact by category</h3>${inSeason() ? '<p class="tiny muted">Full-season pace based on play so far, not the preseason projection.</p>' : ''}${impactTable(before, after)}</section>
         <section class="card"><h3>Division / conference balance</h3>${balancePanel(after)}</section>
         <section class="card"><h3>Disparity flags</h3>
           ${flagged.length ? flagged.map(([p, fl]) => `<div class="dflag"><b>${plink(p)}</b>${fl.map(flagChip).join('')}</div>`).join('') : '<p class="muted small">No rostered player is underperforming projection or contradicting the 3-year trend.</p>'}

@@ -289,6 +289,10 @@ def espn_split(pl, prefix):
     st = next((s.get("stats") or {} for s in pl.get("stats") or [] if s.get("id") == f"{prefix}{SEASON + 1}"), {})
     if not st.get("30"):
         return None
+    # ESPN can fill an empty recent window with the player's latest game, however old
+    # (someone out since October showed one game in "last 15 days"), so one game proves nothing.
+    if prefix != "00" and st["30"] < 2:
+        return None
     goalie = 5 in pl.get("eligibleSlots", [])
     out = {k: int(st.get(str(i), 0)) for k, i in ESPN_STATS["G" if goalie else "S"].items()}
     if goalie:

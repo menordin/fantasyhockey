@@ -75,7 +75,7 @@ export const actions = {
     a.href = URL.createObjectURL(blob);
     a.download = 'puck-ledger-state.json';
     a.click();
-    URL.revokeObjectURL(a.href);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60e3);   // iOS Safari reads the blob after click() returns
   },
   'clear-all': () => {
     if (confirm('Erase all Puck Ledger data in this browser — league settings, roster, draft board and display settings? This cannot be undone. Export first if you want a backup.')) resetAll();

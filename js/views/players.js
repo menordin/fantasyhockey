@@ -4,7 +4,7 @@ import { esc, fmt } from '../format.js';
 import { state, update } from '../store.js';
 import { valueOf, adpNote } from '../value.js';
 import { luck, trend } from '../analysis.js';
-import { table, plink, teamChip, injBadge, posLabel, ppChip } from '../ui.js';
+import { table, plink, teamChip, injBadge, posLabel, ppChip, isPhone } from '../ui.js';
 import { committed } from '../roster.js';
 
 export function filters(scope, extra = '') {
@@ -74,12 +74,14 @@ export function render() {
   if (f.flag === 'inj') list = list.filter(p => injBadge(p));
   if (f.flag === 'mine') list = list.filter(p => committed().includes(p.id));
   const g = isGoalieFilter('players');
+  const phone = isPhone();   // value goes right after the name on a phone, so it shows without scrolling
   const cols = [
     { k: 'rank', label: '#', title: 'Overall rank in your league (skaters and goalies)', get: p => valueOf(p)?.rank, fmt: v => v ?? '—', cls: 'num muted' },
-    { k: 'name', label: 'Player', get: p => p.name, fmt: (v, p) => `${plink(p)} ${injBadge(p)}` },
+    { k: 'name', label: 'Player', get: p => p.name, fmt: (v, p) => `${plink(p)} ${injBadge(p)}`, cls: 'stick' },
+    ...(phone ? valueCols() : []),
     { k: 'team', label: 'Team', get: p => p.team, fmt: v => teamChip(v) },
     { k: 'pos', label: 'Pos', get: p => posLabel(p), fmt: (v, p) => `${v} ${ppChip(p.role)}` },
-    ...valueCols(),
+    ...(phone ? [] : valueCols()),
     { k: 'age', label: 'Age', get: p => p.age, fmt: v => v ?? '—', cls: 'num' },
     { k: 'ht', label: 'Ht', get: p => p.hCm, fmt: (v, p) => fmt.height(p), cls: 'num' },
     { k: 'wt', label: 'Wt', get: p => p.wKg, fmt: (v, p) => fmt.weight(p), cls: 'num' },
@@ -89,7 +91,7 @@ export function render() {
     { k: 'luck', label: 'Luck', get: p => luckOrder[luck(p)?.kind] ?? 2, fmt: (v, p) => { const l = luck(p); return l && l.kind !== 'ok' ? `<span class="flag ${l.kind} tiny" title="${esc(l.basis)}">${esc(l.verdict)}</span>` : ''; } },
     { k: 'trend', label: 'Trend gap', get: p => (trend(p)?.flags || []).filter(x => x.kind === 'bad' || x.kind === 'good').length, fmt: (v, p) => (trend(p)?.flags || []).filter(x => x.kind === 'bad' || x.kind === 'good').map(x => `<span class="flag ${x.kind} tiny" title="${esc(x.text)}">${x.kind === 'bad' ? 'Proj > trend' : 'Proj < trend'}</span>`).join('') },
   ];
-  return `<div class="view-head"><h1>Players</h1><p class="muted">Projections for ${D.meta.season}, valued with <b>your</b> league settings (${esc(state.league.format === 'points' ? 'points' : state.league.format === 'roto' ? 'rotisserie' : 'H2H categories')}, ${state.league.teams} teams). Click a player for the full stats dashboard.</p></div>
+  return `<div class="view-head"><h1>Players</h1><p class="muted">Projections for ${D.meta.season}, valued with <b>your</b> league settings (${esc(state.league.format === 'points' ? 'points' : state.league.format === 'roto' ? 'rotisserie' : 'H2H categories')}, ${state.league.teams} teams). Select a player for the full stats dashboard.</p></div>
     ${filters('players', flagSel)}
     ${table('players', list, cols, { sortKey: 'val', limit: 300 })}`;
 }

@@ -32,7 +32,7 @@ export function renderTeam(abbrev, { popout = false } = {}) {
   <div class="pane-head">
     ${sel}
     <div class="pane-btns">
-      ${popout ? '' : `<button data-action="pane-popout" title="Open in a separate window">Pop out ↗</button><button data-action="pane-close" title="Hide team pane" aria-label="Close">✕</button>`}
+      ${popout ? '' : `<button class="popbtn" data-action="pane-popout" title="Open in a separate window">Pop out ↗</button><button data-action="pane-close" title="Hide team pane" aria-label="Close">✕</button>`}
     </div>
   </div>
   <div class="pane-body">
@@ -82,9 +82,9 @@ export function renderTeam(abbrev, { popout = false } = {}) {
 
     <section class="card">
       <h3>Role security</h3>
-      <table class="grid compact"><thead><tr><th>Player</th><th>Slot</th><th>Held</th><th>Security</th></tr></thead><tbody>
+      <div class="tablewrap"><table class="grid compact"><thead><tr><th>Player</th><th>Slot</th><th>Held</th><th>Security</th></tr></thead><tbody>
       ${sec.map(p => `<tr><td>${plink(p)}</td><td>${esc(p.role.slot)} ${ppChip(p.role)}</td><td>${p.role.held} yr</td><td>${secChip(p.role)}${p.role.threats.length ? `<div class="tiny muted">${p.role.threats.map(esc).join('<br>')}</div>` : ''}</td></tr>`).join('')}
-      </tbody></table>
+      </tbody></table></div>
       <p class="muted tiny">“Held” = consecutive seasons in the same usage tier (and PP unit) with this team. Coaching changes come from data/overrides.json.</p>
     </section>
 

@@ -23,7 +23,7 @@ const sec = (id, title, body) => `<section class="card help-sec" id="help-${id}"
 export function render() {
   const L = state.league;
   return `<div class="view-head"><h1>Help</h1>
-    <p class="muted">How fantasy hockey works, how to win at it, and how to use Puck Ledger. Hover any button, column or chip in the app for a short explanation.</p></div>
+    <p class="muted">How fantasy hockey works, how to win at it, and how to use Puck Ledger. Hover any button, column or chip in the app for a short explanation; on a phone or tablet, press and hold it.</p></div>
     <div class="help-grid">
       <nav class="help-toc card" aria-label="Help contents">
         <h3>Contents</h3>

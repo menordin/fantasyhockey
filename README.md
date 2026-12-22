@@ -12,6 +12,8 @@ A web app for fantasy hockey drafting and in-season roster management. Static fr
 - **Help**: a Help page (fantasy hockey basics, strategy, step-by-step use of every page, how the numbers work, FAQ) and hover help on every button, control, column and chip.
 - **Display settings**: timezone, cm/ft-in, kg/lb, TOI mm:ss/decimal, % vs decimal, number/date locale, 12/24h. All apply instantly.
 
+**On a phone** the same URL works, with a layout made for it: bottom tab bar (Players, Suggest, Draft, Sandbox, More), draft board and sandbox roster as cards, player tables that scroll sideways with the name pinned, full-screen profile and team pane, and press-and-hold instead of hover for help. When running locally, open `http://<your computer's IP>:8000` from a phone on the same network.
+
 User state (league settings, rosters, draft board) is stored in the browser's localStorage. Use *Display → Export/Import* to move it between devices.
 
 ## Deploy

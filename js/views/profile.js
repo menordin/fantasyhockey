@@ -50,7 +50,7 @@ function skaterSeasons(p) {
     };
     rows.push(`<tr class="proj"><th>${D.meta.season} projection</th>${cols.map(c => `<td>${!leagueScores(c[0]) ? UNSCORED : cells[c[0]] ?? '<span class="muted">—</span>'}</td>`).join('')}</tr>`);
   }
-  return `<div class="tablewrap"><table class="grid compact"><thead><tr><th>Season</th>${cols.map(c => `<th title="${esc(c[2] || '')}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  return `<div class="tablewrap"><table class="grid compact seasons"><thead><tr><th>Season</th>${cols.map(c => `<th title="${esc(c[2] || '')}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 
 function goalieSeasons(p) {
@@ -63,7 +63,7 @@ function goalieSeasons(p) {
   });
   if (p.cur) rows.push(`<tr class="cur"><th>${D.meta.season} to date</th>${cols.map(c => `<td>${c[1](p.cur)}</td>`).join('')}</tr>`);
   if (p.proj) rows.push(`<tr class="proj"><th>${D.meta.season} projection</th>${cols.map(c => `<td>${c[0] === 'GSAx' ? '—' : !leagueScores(c[0]) ? UNSCORED : c[1]({ ...p.proj, team: p.team })}</td>`).join('')}</tr>`);
-  return `<div class="tablewrap"><table class="grid compact"><thead><tr><th>Season</th>${cols.map(c => `<th title="${esc(c[2] || '')}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+  return `<div class="tablewrap"><table class="grid compact seasons"><thead><tr><th>Season</th>${cols.map(c => `<th title="${esc(c[2] || '')}">${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
 }
 
 function spark(vals, w = 120, h = 32) {
@@ -136,9 +136,9 @@ export function renderProfile(p) {
       <section class="card">
         <h3>Luck / regression indicators</h3>
         ${lk ? `<p><span class="verdict ${lk.kind}">${esc(lk.verdict)}</span> <span class="muted small">${esc(lk.basis)} vs career (${D.meta.careerSeasons})</span></p>
-        <table class="grid compact luck"><thead><tr><th>Metric</th><th>${esc(lk.basis)}</th><th>Career</th><th>Gap</th><th></th></tr></thead><tbody>
+        <div class="tablewrap"><table class="grid compact luck"><thead><tr><th>Metric</th><th>${esc(lk.basis)}</th><th>Career</th><th>Gap</th><th></th></tr></thead><tbody>
           ${lk.items.map(i => `<tr title="${esc(i.note)}"><td>${i.label}</td><td>${i.val}</td><td>${i.norm}</td><td class="${i.dir}">${i.diff}</td><td>${i.dir === 'high' ? '<span class="flag bad">unsustainable</span>' : i.dir === 'low' ? '<span class="flag good">bounce-back</span>' : ''}</td></tr>`).join('')}
-        </tbody></table>` : '<p class="muted">Not enough NHL history for career norms.</p>'}
+        </tbody></table></div>` : '<p class="muted">Not enough NHL history for career norms.</p>'}
       </section>
       <section class="card">
         <h3>3-year trend vs projection</h3>

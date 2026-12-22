@@ -7,6 +7,42 @@ import { state, update, CATS } from './store.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+// Phone layout (bottom tab bar, tables as cards). Keep in sync with the phone media query in css/app.css.
+const phoneMq = window.matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 500px)');
+export const isPhone = () => phoneMq.matches;
+export const onPhoneChange = fn => phoneMq.addEventListener('change', fn);
+// Below this width the team pane covers the page instead of sitting beside it.
+const overlayMq = window.matchMedia('(max-width: 1280px)');
+export const paneOverlays = () => overlayMq.matches;
+
+// Replace root's content without detaching the text field being typed in. Swapping the field out would
+// close the on-screen keyboard or break autocorrect mid-word on phones.
+// Returns false if the new content has no matching field; the caller then does a plain replace.
+export function patchAround(root, html, field, keepValue) {
+  const tpl = document.createElement(root.tagName);
+  tpl.innerHTML = html;
+  const twin = tpl.querySelector(`[data-change="${CSS.escape(field.dataset.change)}"]`);
+  const path = (el, top) => { const out = []; for (; el && el !== top; el = el.parentElement) out.unshift(el); return out; };
+  if (!twin) return false;
+  const a = path(field, root), b = path(twin, tpl);
+  if (a.length !== b.length || a.some((el, i) => el.tagName !== b[i].tagName)) return false;
+  let parent = root, src = tpl;
+  a.forEach((keep, i) => {
+    const fresh = b[i];
+    const nodes = [...src.childNodes];
+    const at = nodes.indexOf(fresh);
+    [...parent.childNodes].forEach(n => { if (n !== keep) n.remove(); });
+    keep.before(...nodes.slice(0, at));
+    keep.after(...nodes.slice(at + 1));
+    [...keep.attributes].forEach(x => { if (!fresh.hasAttribute(x.name)) keep.removeAttribute(x.name); });
+    [...fresh.attributes].forEach(x => { if (keep.getAttribute(x.name) !== x.value) keep.setAttribute(x.name, x.value); });
+    parent = keep;
+    src = fresh;
+  });
+  if (!keepValue && field.value !== twin.value) field.value = twin.value;
+  return true;
+}
+
 export function plink(p) {
   return `<a href="#" class="plink" data-pid="${p.id}">${esc(p.name)}</a>`;
 }

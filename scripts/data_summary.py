@@ -35,5 +35,6 @@ for k in ("l30", "l15"):
     ps = [p for p in cur if p.get(k)]
     odd = [p["name"] for p in ps if p[k]["gp"] > p["cur"]["gp"]]
     print(f"{k}: {len(ps)} players, {len(odd)} with more games than their season total {odd[:5]}")
+print(f"hat tricks this season: {sum(p['cur'].get('ht', 0) for p in cur)}, listed for {sum(1 for p in cur if 'ht' in p['cur'])} players")
 for p in sorted((p for p in cur if p.get("l15") and p["pos"] != "G"), key=lambda p: -p["l15"]["p"])[:3]:
     print(f"  hot: {p['name']} {p['l15']}, ownership {p.get('own')}% ({p.get('ownChg')})")

@@ -295,6 +295,8 @@ def espn_split(pl, prefix):
         out["svp"] = r(st["11"] * 100, 2) if out["sa"] and "11" in st else None
         out["gaa"] = r(st.get("10"), 2)
     else:
+        if "28" in st:
+            out["ht"] = int(st["28"])
         out["toi"] = r(st["27"] / 60, 2) if "27" in st else None
     return out
 
@@ -789,6 +791,8 @@ def main():
             if cur:
                 if "ppPoints" not in nhl_sum[SEASON].get(pid, {}) and e.get("season") and "ppp" in e["season"]:
                     cur.update(ppp=e["season"]["ppp"], shp=e["season"]["shp"])   # exact, unlike the MoneyPuck estimate
+                if "ht" in (e.get("season") or {}):
+                    cur["ht"] = e["season"]["ht"]
                 cur.pop("_e5", None)
                 rec["cur"] = cur
             rec["last"] = hist.get(2025) or (hist[max(hist)] if hist else None)

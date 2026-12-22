@@ -133,6 +133,12 @@ export function computeValues(source = VALUE_SRC()) {
   return out;
 }
 
+// Fantasy points of a stat line in a points league. Hat tricks count only where the line has them.
+export function fantasyPoints(p, line) {
+  if (!line) return null;
+  return CATS.reduce((s, c) => s + ((c.grp === 'G') === (p.pos === 'G') ? (line[c.key] || 0) * (state.league.cats[c.key].pts || 0) : 0), 0);
+}
+
 export const valueOf = (p, source) => (p ? computeValues(source).values.get(p.id) : undefined);
 
 export function adpNote(p) {

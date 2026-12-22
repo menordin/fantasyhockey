@@ -2,7 +2,7 @@
 import { D } from '../data.js';
 import { esc, fmt } from '../format.js';
 import { state, update } from '../store.js';
-import { valueOf, adpNote } from '../value.js';
+import { valueOf, adpNote, fantasyPoints } from '../value.js';
 import { luck, trend } from '../analysis.js';
 import { table, plink, teamChip, injBadge, posLabel, ppChip, isPhone } from '../ui.js';
 import { committed } from '../roster.js';
@@ -85,13 +85,18 @@ export function render() {
   const g = isGoalieFilter('players');
   const phone = isPhone();   // value goes right after the name on a phone, so it shows without scrolling
   const lineCols = [stat('gp', 'GP', 'Games played'), ...(g ? goalieCols() : [...skaterCols(), stat('toi', 'TOI', 'Average ice time per game', { f: v => fmt.toi(v) })])];
+  const fp = p => fantasyPoints(p, p[set]);
+  const fpCols = state.league.format !== 'points' ? [] : [
+    { k: 'fpg', label: 'FP/G', get: p => (p[set]?.gp ? fp(p) / p[set].gp : null), fmt: v => fmt.num(v, 2), cls: 'num strong', title: `Fantasy points per game in your league, ${STAT_SETS[set].toLowerCase()}` },
+    { k: 'fp', label: 'FPts', get: fp, fmt: v => fmt.num(v, 0), cls: 'num', title: `Fantasy points in your league, ${STAT_SETS[set].toLowerCase()}` },
+  ];
   const cols = [
     { k: 'rank', label: '#', title: 'Overall rank in your league (skaters and goalies)', get: p => valueOf(p, set === 'proj' ? 'proj' : undefined)?.rank, fmt: v => v ?? '—', cls: 'num muted' },
     { k: 'name', label: 'Player', get: p => p.name, fmt: (v, p) => `${plink(p)} ${injBadge(p)}`, cls: 'stick' },
-    ...(phone ? valueCols() : []),
+    ...(phone ? [...valueCols(), ...fpCols] : []),
     { k: 'team', label: 'Team', get: p => p.team, fmt: v => teamChip(v) },
     { k: 'pos', label: 'Pos', get: p => posLabel(p), fmt: (v, p) => `${v} ${ppChip(p.role)}` },
-    ...(phone ? [] : valueCols()),
+    ...(phone ? [] : [...valueCols(), ...fpCols]),
     ...lineCols,
     { k: 'age', label: 'Age', get: p => p.age, fmt: v => v ?? '—', cls: 'num' },
     { k: 'ht', label: 'Ht', get: p => p.hCm, fmt: (v, p) => fmt.height(p), cls: 'num' },

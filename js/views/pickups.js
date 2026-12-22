@@ -2,7 +2,7 @@
 import { D } from '../data.js';
 import { esc, fmt } from '../format.js';
 import { state, update, CATS } from '../store.js';
-import { valueOf } from '../value.js';
+import { valueOf, fantasyPoints } from '../value.js';
 import { luck, injuryInfo } from '../analysis.js';
 import { plink, teamChip, injBadge, posLabel, catFmt } from '../ui.js';
 import { freePool, sharesSlot } from '../suggest.js';
@@ -25,12 +25,15 @@ const espnKnown = () => !!(state.espn.lastSync && state.espn.owned?.length);
 // With real rosters from ESPN there is nothing to guess; otherwise widely rostered players are assumed taken.
 const maxOwn = () => +(state.ui.pickOwn ?? (espnKnown() ? 100 : 50));
 
+const points = () => state.league.format === 'points';
+const fpg = (p, s) => (s?.gp ? fantasyPoints(p, s) / s.gp : null);
+
 function statTable(p) {
   const L = state.league, g = isGoalie(p);
   const scored = CATS.filter(c => (c.grp === 'G') === g && c.key !== 'ht' && (L.format === 'points' ? L.cats[c.key].pts : L.cats[c.key].on && L.cats[c.key].w));
   const rows = [['Season', p.cur], ['30 days', p.l30], ['15 days', p.l15]].filter(r => r[1]);
-  return `<div class="tablewrap"><table class="grid compact picks"><thead><tr><th></th><th class="num">GP</th>${scored.map(c => `<th class="num" title="${esc(c.name)}">${c.label}</th>`).join('')}${g ? '' : '<th class="num" title="Average ice time per game">TOI</th>'}</tr></thead>
-    <tbody>${rows.map(([l, s]) => `<tr><th>${l}</th><td class="num">${fmt.num(s.gp)}</td>${scored.map(c => `<td class="num">${catFmt(c.key, s[c.key])}</td>`).join('')}${g ? '' : `<td class="num">${fmt.toi(s.toi)}</td>`}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tablewrap"><table class="grid compact picks"><thead><tr><th></th><th class="num">GP</th>${points() ? '<th class="num" title="Fantasy points per game in your league">FP/G</th>' : ''}${scored.map(c => `<th class="num" title="${esc(c.name)}">${c.label}</th>`).join('')}${g ? '' : '<th class="num" title="Average ice time per game">TOI</th>'}</tr></thead>
+    <tbody>${rows.map(([l, s]) => `<tr><th>${l}</th><td class="num">${fmt.num(s.gp)}</td>${points() ? `<td class="num strong">${fmt.num(fpg(p, s), 1)}</td>` : ''}${scored.map(c => `<td class="num">${catFmt(c.key, s[c.key])}</td>`).join('')}${g ? '' : `<td class="num">${fmt.toi(s.toi)}</td>`}</tr>`).join('')}</tbody></table></div>`;
 }
 
 function reasons(p, mine) {
@@ -38,13 +41,14 @@ function reasons(p, mine) {
   const c = p.cur, r = p.l15, inj = injuryInfo(p), g = isGoalie(p);
   if (inj) out.push(['bad', `${inj.label}${inj.ret ? `, expected back ${fmt.day(inj.ret)} (~${inj.games} games)` : ', no return date'}.`]);
   if (!g && c?.gp >= 10 && r?.gp >= 4) {
-    const now = r.p / r.gp, before = c.p / c.gp;
+    const now = points() ? fpg(p, r) : r.p / r.gp, before = points() ? fpg(p, c) : c.p / c.gp;
     if (now >= before * 1.4 && r.p >= 4) out.push(['good', `Hot: ${r.p} points in the last ${r.gp} games.`]);
-    else if (now <= before * 0.5 && c.p / c.gp >= 0.4) out.push(['warn', `Cooling off: ${r.p} point${r.p === 1 ? '' : 's'} in the last ${r.gp} games.`]);
+    else if (now <= before * 0.6 && c.p / c.gp >= 0.4) out.push(['warn', `Cooling off: ${r.p} point${r.p === 1 ? '' : 's'} in the last ${r.gp} games.`]);
     if (r.toi - c.toi >= 1.5) out.push(['good', `Ice time is up ${fmt.num(r.toi - c.toi, 1)} minutes a game.`]);
     else if (r.toi - c.toi <= -1.5) out.push(['warn', `Ice time is down ${fmt.num(c.toi - r.toi, 1)} minutes a game.`]);
   }
   if (!g && c?.pptoi >= 2) out.push(['good', `Big power-play role: ${fmt.toi(c.pptoi)} a game.`]);
+  if (g && points() && c?.gp >= 8 && r?.gp >= 3 && Math.abs(fpg(p, r) - fpg(p, c)) >= 1) out.push(fpg(p, r) > fpg(p, c) ? ['good', `Hot: ${fmt.num(fpg(p, r), 1)} fantasy points a game lately, ${fmt.num(fpg(p, c), 1)} on the season.`] : ['warn', `Cooling off: ${fmt.num(fpg(p, r), 1)} fantasy points a game lately, ${fmt.num(fpg(p, c), 1)} on the season.`]);
   if (g && r?.gs) out.push([r.gs >= 4 ? 'good' : 'info', `Started ${r.gs} game${r.gs === 1 ? '' : 's'} in the last 15 days.`]);
   const n = gamesNext7(p.team);
   if (n >= 4 || n <= 2) out.push([n >= 4 ? 'good' : 'warn', `${n} game${n === 1 ? '' : 's'} in the next 7 days.`]);

@@ -28,10 +28,24 @@ export const CATS = [
 
 const CAT_DEFAULTS = {
   // [on in category leagues, category weight, points-league value]
-  g: [1, 1, 3], a: [1, 1, 2], p: [0, 1, 0], pm: [1, 1, 0.5], pim: [0, 1, 0], ppp: [1, 1, 1], shp: [0, 1, 1],
-  gwg: [0, 1, 0], ht: [0, 1, 5], sog: [1, 1, 0.4], hit: [1, 1, 0.3], blk: [1, 1, 0.4], fow: [0, 1, 0],
-  w: [1, 1, 4], gaa: [1, 1, 0], svp: [1, 1, 0], sv: [0, 1, 0.2], ga: [0, 1, -2], so: [1, 1, 3], gs: [0, 1, 0],
+  // points: G 1.5, A 1, HAT 3, HIT 0.1, BLK 0.1 / W 2, GA -0.8, SV 0.1, SO 4 (our ESPN league)
+  g: [1, 1, 1.5], a: [1, 1, 1], p: [0, 1, 0], pm: [1, 1, 0], pim: [0, 1, 0], ppp: [1, 1, 0], shp: [0, 1, 0],
+  gwg: [0, 1, 0], ht: [0, 1, 3], sog: [1, 1, 0], hit: [1, 1, 0.1], blk: [1, 1, 0.1], fow: [0, 1, 0],
+  w: [1, 1, 2], gaa: [1, 1, 0], svp: [1, 1, 0], sv: [0, 1, 0.1], ga: [0, 1, -0.8], so: [1, 1, 4], gs: [0, 1, 0],
 };
+
+// Scoring the app shipped with before. A browser that saved it untouched moves to the new defaults.
+const OLD_POINTS = { g: 3, a: 2, pm: 0.5, ppp: 1, shp: 1, ht: 5, sog: 0.4, hit: 0.3, blk: 0.4, w: 4, sv: 0.2, ga: -2, so: 3 };
+function migrateScoring(saved) {
+  const L = saved.league;
+  if (saved.scoring === 2 || !L) return;
+  const untouched = (L.format ?? 'h2hcat') === 'h2hcat' && CATS.every(({ key }) => {
+    const c = L.cats?.[key], [on, w] = CAT_DEFAULTS[key];
+    return !c || (c.on === !!on && c.w === w && c.pts === (OLD_POINTS[key] ?? 0));
+  });
+  if (untouched) { delete L.format; delete L.cats; }
+  else L.format ??= 'h2hcat';
+}
 
 export const SLOT_KEYS = ['C', 'LW', 'RW', 'F', 'D', 'UTIL', 'G', 'BN', 'IR'];
 
@@ -42,6 +56,7 @@ function defaults() {
     cats[c.key] = { on: !!on, w, pts };
   }
   return {
+    scoring: 2,           // version of the scoring defaults
     settings: {
       tz: 'Europe/Helsinki',
       height: 'cm',
@@ -53,7 +68,7 @@ function defaults() {
     },
     league: {
       name: 'My league',
-      format: 'h2hcat',  // h2hcat | roto | points
+      format: 'points',  // h2hcat | roto | points
       teams: 12,
       slots: { C: 2, LW: 2, RW: 2, F: 0, D: 4, UTIL: 1, G: 2, BN: 4, IR: 2 },
       cats,
@@ -87,7 +102,12 @@ function merge(base, over) {
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return merge(defaults(), JSON.parse(raw));
+    if (raw) {
+      const saved = JSON.parse(raw);
+      migrateScoring(saved);
+      saved.scoring = 2;
+      return merge(defaults(), saved);
+    }
   } catch (e) { /* storage unavailable */ }
   return defaults();
 }

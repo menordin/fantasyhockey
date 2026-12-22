@@ -29,3 +29,27 @@ for pid in old.keys() & new.keys():
 print(f"{n} finished player-seasons compared with the committed data: {'no differences' if not diff else ''}")
 for k, c in diff.most_common():
     print(f"  {k}: {c} differ, e.g. {example[k]}")
+
+# ESPN splits: which are present, and which ESPN stat id matches which of our season stats
+feed = os.path.join(ROOT, "scripts", ".cache", "espn_players.json")
+if os.path.exists(feed):
+    raw = {q["player"]["id"]: q["player"] for q in json.load(open(feed))["players"]}
+    splits = Counter(s["id"] for q in raw.values() for s in q.get("stats") or [])
+    print("ESPN splits:", splits.most_common(12))
+    print("ESPN ownership keys:", sorted(next(iter(raw.values())).get("ownership") or {}))
+    year = int(meta["season"][:4]) + 1
+    for goalie in (False, True):
+        hits = Counter()
+        ps = [p for p in cur if (p["pos"] == "G") == goalie and p["cur"]["gp"] >= 10 and p.get("espnId") in raw]
+        for p in ps:
+            st = next((s["stats"] for s in raw[p["espnId"]].get("stats") or [] if s["id"] == f"00{year}"), {})
+            for k, v in p["cur"].items():
+                for i, x in st.items():
+                    if isinstance(v, (int, float)) and v and abs(x - v) < 0.01:
+                        hits[(k, i)] += 1
+        print(f"  {'goalie' if goalie else 'skater'} stat ids ({len(ps)} players):", [(k, i, n) for (k, i), n in hits.most_common(45) if n > len(ps) * 0.4])
+    for name in ("Connor McDavid", "Kaapo Kakko", "Lukas Dostal"):
+        q = next((q for q in raw.values() if q["fullName"] == name), None)
+        for s in (q or {}).get("stats") or []:
+            print("  ", name, s["id"], json.dumps(s.get("stats"))[:420])
+        print("  ", name, (q or {}).get("ownership"))

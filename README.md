@@ -65,7 +65,7 @@ Manual context the feeds don't provide goes in `data/overrides.json`:
 
 - **Projection**: 3-season weighted (5/4/3) per-60 rates, regressed toward the league mean for the position group, age curve, projected TOI and PP TOI, games-played from availability history minus current injury games. Goals = shots × regressed shooting %. Goalies: regressed SV%, starts share, team-adjusted win rate.
 - **In-season value** (`js/season.js`): once games are played, value uses this season's games, the last 30 days counted twice, and the preseason projection as 20 games.
-- **Default scoring** (`js/store.js`): points league with G 1.5, A 1, HAT 3, HIT 0.1, BLK 0.1, W 2, GA -0.8, SV 0.1, SO 4.
+- **Default scoring** (`js/store.js`): points league with G 1.5, A 1, HAT 3, HIT 0.1, BLK 0.1, W 2, GA -0.8, SV 0.1, SO 4; 8 teams with 8 F, 6 D, 2 G and 7 bench.
 - **Value**: points leagues use fantasy points; category leagues use weighted z-scores against the draftable pool (ratio cats volume-weighted), then value over replacement by position after simulating every team's slots. Goalie value gets an adjustable volatility discount (League settings, default 25%).
 - **Lines / PP units**: derived from last season's TOI and PP TOI with the current roster, not scraped line combinations. They are a strong baseline; training-camp changes won't show until players log NHL minutes.
 - **Team outlook**: points % (blends in the current season as games accrue) + 5v5 xG% + core age.

@@ -5,7 +5,7 @@
 // Then value over replacement (VORP) by simulating how many players the league's slots actually consume.
 import { CATS, state } from './store.js';
 import { D } from './data.js';
-import { usable } from './slots.js';
+import { usable, isForward } from './slots.js';
 import { valueLine, VALUE_SRC } from './season.js';
 
 const cache = new Map();   // stat source -> { key, res }
@@ -107,7 +107,9 @@ export function computeValues(source = VALUE_SRC()) {
   }
   const repl = {};
   for (const pos of ['C', 'LW', 'RW', 'D', 'G']) {
-    const best = sorted.find(p => !taken.has(p.id) && p.elig.includes(pos));
+    // with only a shared forward slot, C, LW and RW compete for the same spots
+    const shared = ['C', 'LW', 'RW'].includes(pos) && !L.slots[pos] && L.slots.F > 0;
+    const best = sorted.find(p => !taken.has(p.id) && (shared ? isForward(p) : p.elig.includes(pos)));
     repl[pos] = best ? raw.get(best.id) : 0;
   }
 

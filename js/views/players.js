@@ -14,7 +14,7 @@ export function filters(scope, extra = '') {
   const teams = Object.keys(D.teams).sort();
   return `<div class="filters">
     <input type="search" placeholder="Search player…" value="${esc(f.q || '')}" data-change="filter:${scope}:q" aria-label="Search">
-    <select data-change="filter:${scope}:pos" aria-label="Position">${['SK', 'C', 'LW', 'RW', 'D', 'G'].map(x => `<option value="${x}" ${(f.pos || 'SK') === x ? 'selected' : ''}>${x === 'SK' ? 'All skaters' : x}</option>`).join('')}</select>
+    <select data-change="filter:${scope}:pos" aria-label="Position">${['SK', 'F', 'C', 'LW', 'RW', 'D', 'G'].map(x => `<option value="${x}" ${(f.pos || 'SK') === x ? 'selected' : ''}>${x === 'SK' ? 'All skaters' : x === 'F' ? 'Forwards' : x}</option>`).join('')}</select>
     <select data-change="filter:${scope}:team" aria-label="Team"><option value="">All teams</option>${teams.map(t => `<option ${f.team === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
     ${extra}
   </div>`;
@@ -24,7 +24,7 @@ export function applyFilter(scope, list) {
   const f = state.ui.playerFilter[scope] || {};
   const pos = f.pos || 'SK';
   const q = (f.q || '').toLowerCase();
-  return list.filter(p => (pos === 'SK' ? p.pos !== 'G' : p.elig.includes(pos))
+  return list.filter(p => (pos === 'SK' ? p.pos !== 'G' : pos === 'F' ? p.pos !== 'G' && p.pos !== 'D' : p.elig.includes(pos))
     && (!f.team || p.team === f.team)
     && (!q || p.name.toLowerCase().includes(q)));
 }

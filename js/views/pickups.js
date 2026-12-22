@@ -7,7 +7,7 @@ import { luck, injuryInfo } from '../analysis.js';
 import { plink, teamChip, injBadge, posLabel, catFmt } from '../ui.js';
 import { freePool, sharesSlot } from '../suggest.js';
 import { committed, sandbox } from '../roster.js';
-import { usable } from '../slots.js';
+import { usable, isForward } from '../slots.js';
 import { gamesNext7, inSeason, isGoalie } from '../season.js';
 
 const PAGE = 20;
@@ -81,7 +81,7 @@ export function render() {
   const limit = state.ui.pickLimit || PAGE;
   const key = SORTS[sort][1];
   const list = freePool(maxOwn())
-    .filter(p => usable(p) && (pos === 'all' || p.elig.includes(pos)))
+    .filter(p => usable(p) && (pos === 'all' || (pos === 'F' ? isForward(p) : p.elig.includes(pos))))
     // someone who has not played lately only counts if an injury explains it
     .filter(p => !inSeason() || p.l15 || injuryInfo(p))
     .filter(p => (sort !== 'hot' || hot(p) > -99) && (sort !== 'added' || p.ownChg > 0))
@@ -92,7 +92,7 @@ export function render() {
   return `<div class="view-head"><h1>Pickups</h1>
     <p class="muted">Players who are probably free in your league, ranked with your scoring settings. ${inSeason() ? 'Value is based on this season, with the last 30 days counting double and the preseason projection as a light anchor.' : 'The season hasn’t started, so value is the preseason projection.'}</p></div>
     <div class="filters">
-      ${select('pos', 'Position', [['all', 'All'], ...['C', 'LW', 'RW', 'D', 'G'].map(x => [x, x])], pos)}
+      ${select('pos', 'Position', [['all', 'All'], ['F', 'Forwards'], ...['C', 'LW', 'RW', 'D', 'G'].map(x => [x, x])], pos)}
       ${select('sort', 'Sort', Object.entries(SORTS).map(([k, [l]]) => [k, l]), sort)}
       ${select('own', 'Hide players rostered', OWN, maxOwn())}
     </div>

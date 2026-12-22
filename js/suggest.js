@@ -6,7 +6,7 @@ import { valueOf, adpNote } from './value.js';
 import { luck, trend, injuryInfo, balance } from './analysis.js';
 import { committed, totals } from './roster.js';
 import { inSeason } from './season.js';
-import { allocate, pickSlot, START_SLOTS, usable } from './slots.js';
+import { allocate, pickSlot, START_SLOTS, usable, isForward } from './slots.js';
 
 const pts = () => state.league.format === 'points';
 const gainThreshold = () => (pts() ? 12 : 0.6);
@@ -89,6 +89,7 @@ function playoffGames(team) { return playoffWeeks().reduce((s, w) => s + gamesIn
 export function sharesSlot(a, b) {
   if (a.pos === 'G' || b.pos === 'G') return a.pos === b.pos;
   if (a.elig.some(e => b.elig.includes(e))) return true;
+  if (isForward(a) && isForward(b) && (state.league.slots.F || 0) > 0) return true;
   return (state.league.slots.UTIL || 0) > 0;   // any skater can fill UTIL
 }
 
@@ -203,7 +204,7 @@ function buildRosterSuggestions() {
   for (const p of mine) {
     const i = injuryInfo(p);
     if (!i || (i.games ?? (i.status === 'Injured Reserve' ? 99 : 0)) < LONG_INJURY_GAMES) continue;
-    const rep = fa.find(c => c.elig.some(e => p.elig.includes(e)));
+    const rep = fa.find(c => sharesSlot(c, p));
     const reasons = [
       { kind: 'bad', text: `${i.label}${i.type ? ` (${i.type})` : ''}: ${i.ret ? `expected back ${fmt.day(i.ret)}, ~${i.games} games` : 'no return timeline'}.` },
       { kind: i.cliff === 'High' ? 'bad' : 'info', text: `Usage-cliff risk on return: ${i.cliff}. ${i.why}` },

@@ -34,17 +34,20 @@ const CAT_DEFAULTS = {
   w: [1, 1, 2], gaa: [1, 1, 0], svp: [1, 1, 0], sv: [0, 1, 0.1], ga: [0, 1, -0.8], so: [1, 1, 4], gs: [0, 1, 0],
 };
 
-// Scoring the app shipped with before. A browser that saved it untouched moves to the new defaults.
+// Defaults the app shipped with before. A browser that saved them untouched moves to the new ones.
+const OLD_SLOTS = { C: 2, LW: 2, RW: 2, F: 0, D: 4, UTIL: 1, G: 2, BN: 4, IR: 2 };
 const OLD_POINTS = { g: 3, a: 2, pm: 0.5, ppp: 1, shp: 1, ht: 5, sog: 0.4, hit: 0.3, blk: 0.4, w: 4, sv: 0.2, ga: -2, so: 3 };
-function migrateScoring(saved) {
+function migrateLeague(saved) {
   const L = saved.league;
-  if (saved.scoring === 2 || !L) return;
+  if (saved.leagueDefaults === 2 || !L) return;
   const untouched = (L.format ?? 'h2hcat') === 'h2hcat' && CATS.every(({ key }) => {
     const c = L.cats?.[key], [on, w] = CAT_DEFAULTS[key];
     return !c || (c.on === !!on && c.w === w && c.pts === (OLD_POINTS[key] ?? 0));
   });
   if (untouched) { delete L.format; delete L.cats; }
   else L.format ??= 'h2hcat';
+  // an ESPN import sets teams and slots for real, so only touch them when both are the old defaults
+  if ((L.teams ?? 12) === 12 && Object.entries(OLD_SLOTS).every(([k, n]) => (L.slots?.[k] ?? n) === n)) { delete L.teams; delete L.slots; }
 }
 
 export const SLOT_KEYS = ['C', 'LW', 'RW', 'F', 'D', 'UTIL', 'G', 'BN', 'IR'];
@@ -56,7 +59,7 @@ function defaults() {
     cats[c.key] = { on: !!on, w, pts };
   }
   return {
-    scoring: 2,           // version of the scoring defaults
+    leagueDefaults: 2,    // version of the league defaults
     settings: {
       tz: 'Europe/Helsinki',
       height: 'cm',
@@ -69,8 +72,8 @@ function defaults() {
     league: {
       name: 'My league',
       format: 'points',  // h2hcat | roto | points
-      teams: 12,
-      slots: { C: 2, LW: 2, RW: 2, F: 0, D: 4, UTIL: 1, G: 2, BN: 4, IR: 2 },
+      teams: 8,
+      slots: { C: 0, LW: 0, RW: 0, F: 8, D: 6, UTIL: 0, G: 2, BN: 7, IR: 0 },
       cats,
       playoffWeeks: null,   // null = last 3 weeks of the season
       weekStart: 1,         // 1 = Monday
@@ -104,8 +107,8 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const saved = JSON.parse(raw);
-      migrateScoring(saved);
-      saved.scoring = 2;
+      migrateLeague(saved);
+      saved.leagueDefaults = 2;
       return merge(defaults(), saved);
     }
   } catch (e) { /* storage unavailable */ }

@@ -1,0 +1,74 @@
+# Hosts the app on GitHub Pages and keeps its data fresh (what scripts/serve.py does in the container).
+# One-time setup: Settings → Pages → Source: "GitHub Actions"; on a fork, also enable workflows in the Actions tab.
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'   # hourly; GitHub may start it late
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # Downloads (build_data.py skips sources that are still fresh) and the last good data files.
+      # data/overrides.json is left out: it is edited by hand in the repository.
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            scripts/.cache
+            data/players.json
+            data/teams.json
+            data/schedule.json
+            data/meta.json
+          key: data-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: data-
+
+      - name: Refresh data
+        id: data
+        continue-on-error: true
+        run: python3 scripts/build_data.py
+
+      - uses: actions/cache/save@v6
+        if: steps.data.outcome == 'success'
+        with:
+          path: |
+            scripts/.cache
+            data/players.json
+            data/teams.json
+            data/schedule.json
+            data/meta.json
+          key: data-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # If the refresh failed, a scheduled run leaves the live site alone; a push still
+      # publishes the new code, with the last good data.
+      - name: Assemble site
+        id: site
+        if: steps.data.outcome == 'success' || github.event_name != 'schedule'
+        run: bash scripts/build_site.sh _site
+
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.site.outcome == 'success'
+        with:
+          path: _site
+
+      - id: deploy
+        if: steps.site.outcome == 'success'
+        uses: actions/deploy-pages@v5

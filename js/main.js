@@ -12,6 +12,7 @@ import * as league from './views/league.js';
 import * as settings from './views/settings.js';
 import * as suggestions from './views/suggestions.js';
 import * as help from './views/help.js';
+import { fetchVersion, detectProxy } from './host.js';
 import { applyHelp } from './help.js';
 import { startAutoSync, applyMyEspnRoster, sync as espnSync } from './espn.js';
 import { tzOptions } from './views/settings.js';
@@ -244,7 +245,7 @@ onPhoneChange(() => { if (D.players.length) render(); });
 
 (async function boot() {
   try {
-    await loadData();
+    await Promise.all([loadData(), detectProxy()]);
   } catch (e) {
     $('#main').innerHTML = `<div class="card"><h2>Data not found</h2><p>Run <code>python3 scripts/build_data.py</code> to generate <code>data/*.json</code>, then serve this folder over HTTP.</p><pre>${esc(e.message)}</pre></div>`;
     return;
@@ -260,10 +261,10 @@ onPhoneChange(() => { if (D.players.length) render(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewData(); });
 })();
 
-// New front-end version deployed? (served by scripts/serve.py; absent on plain static hosts)
+// New front-end version deployed? (version.json comes from scripts/serve.py or scripts/build_site.sh)
 let bootVersion = null;
 async function currentVersion() {
-  try { const r = await fetch('version.json', { cache: 'no-cache' }); return r.ok ? (await r.json()).version : null; } catch { return null; }
+  try { return (await fetchVersion()).version || null; } catch { return null; }
 }
 currentVersion().then(v => { bootVersion = v; });
 

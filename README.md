@@ -16,7 +16,20 @@ A web app for fantasy hockey drafting and in-season roster management. Static fr
 
 User state (league settings, rosters, draft board) is stored in the browser's localStorage. Use *Display → Export/Import* to move it between devices.
 
-## Deploy
+## Deploy on GitHub Pages
+
+`.github/workflows/pages.yml` publishes the site on every push to `main` and rebuilds the data hourly.
+
+1. **Settings → Pages → Source: GitHub Actions**.
+2. On a fork, enable workflows in the **Actions** tab (and the "GitHub Pages" workflow itself if it shows as disabled).
+3. Push to `main`, or run the workflow by hand from the Actions tab.
+
+Differences from the container: ESPN sync works for public leagues only (there is no server to forward login
+cookies, so the app hides those fields and never sends them), and GitHub may start scheduled runs late. It also
+disables them after 60 days without repository activity; re-enable them in the Actions tab. If a refresh fails,
+the live site keeps its last good data.
+
+## Deploy with the container
 
 The `Containerfile` builds an image that runs `scripts/serve.py`: it serves the site on `$PORT` **and keeps
 `data/` fresh by itself**. No cron, CI job or manual refresh is needed.

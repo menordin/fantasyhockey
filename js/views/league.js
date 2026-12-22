@@ -4,6 +4,7 @@ import { esc, fmt } from '../format.js';
 import { state, update, CATS, SLOT_KEYS, resetLeague } from '../store.js';
 import { valueOf } from '../value.js';
 import { plink, posLabel, toast } from '../ui.js';
+import { hasProxy } from '../host.js';
 import { leagueIdFromUrl, connect, importSettings, sync } from '../espn.js';
 
 function espnCard() {
@@ -12,11 +13,11 @@ function espnCard() {
   return `<section class="card">
     <h3>ESPN league sync</h3>
     <p class="small">League URL above: ${id ? `league ID <b>${id}</b> detected${e.leagueName ? ` (${esc(e.leagueName)})` : ''}` : '<span class="warnc">paste your ESPN league URL (it contains <code>leagueId=</code>)</span>'}.</p>
-    <details ${e.s2 ? 'open' : ''}><summary class="small">Private league? Add your ESPN cookies</summary>
+    ${hasProxy() === false ? '<p class="tiny muted">Only public leagues can be synced here. Private leagues need a self-hosted copy of the app (see the README), because this site has no server to log in to ESPN with.</p>' : `<details ${e.s2 ? 'open' : ''}><summary class="small">Private league? Add your ESPN cookies</summary>
       <p class="tiny muted">In a browser logged in to ESPN: DevTools → Application → Cookies → espn.com, copy <code>espn_s2</code> and <code>SWID</code>. They stay in this browser and are only forwarded to ESPN by this site’s server. Public leagues don’t need them.</p>
       <div class="formgrid"><label>espn_s2 <input type="password" autocomplete="off" value="${esc(e.s2)}" data-change="espn:s2"></label>
       <label>SWID <input type="text" autocomplete="off" placeholder="{XXXXXXXX-…}" value="${esc(e.swid)}" data-change="espn:swid"></label></div>
-    </details>
+    </details>`}
     <div class="btnrow">
       <button data-action="espn-connect" ${id ? '' : 'disabled'}>Connect & load teams</button>
       ${e.teams.length ? `<label class="small">My team <select data-change="espn:teamId"><option value="">— choose —</option>${e.teams.map(t => `<option value="${t.id}" ${e.teamId === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}

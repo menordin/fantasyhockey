@@ -1,8 +1,9 @@
 // ESPN league sync: draft picks (live during the draft), teams, roster slots, other teams' rosters.
-// Calls go through the site's /api/espn proxy (needed for private-league cookies); falls back to ESPN
-// directly for public leagues when the proxy isn't there (plain static hosting).
+// Calls go through the site's /api/espn proxy (needed for private-league cookies). On static hosting
+// there is no proxy: public leagues are read from ESPN directly and the cookies are never sent.
 import { D } from './data.js';
 import { state, update } from './store.js';
+import { detectProxy, hasProxy } from './host.js';
 
 const SLOT_IDS = { 0: 'C', 1: 'LW', 2: 'RW', 3: 'F', 4: 'D', 5: 'G', 6: 'UTIL', 7: 'BN', 8: 'IR' };
 
@@ -27,13 +28,12 @@ async function fetchLeague(views) {
   const e = state.espn || {};
   const qs = `league=${id}&season=${espnSeason()}&${views.map(v => `view=${v}`).join('&')}`;
   let r;
-  try {
+  if (await detectProxy()) {
     r = await fetch(`api/espn?${qs}`, { headers: { 'X-Espn-S2': e.s2 || '', 'X-Espn-Swid': e.swid || '' }, cache: 'no-store' });
-  } catch { r = null; }
-  if (!r || r.status === 404 && !(r.headers.get('content-type') || '').includes('json')) {
-    // no proxy (static host): public leagues can be read directly
+  } else {
     r = await fetch(`https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/${espnSeason()}/segments/0/leagues/${id}?${views.map(v => `view=${v}`).join('&')}`);
   }
+  if (r.status === 401 && hasProxy() === false) throw new Error('This league is private, and private leagues can’t be synced on this site. Enter picks by hand, or use a self-hosted copy of the app.');
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || body.messages?.[0] || `ESPN responded ${r.status}`);
   return body;

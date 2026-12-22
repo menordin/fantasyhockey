@@ -128,7 +128,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if path == "/version.json":
-            body = json.dumps({"version": APP_VERSION}).encode()
+            body = json.dumps({"version": APP_VERSION, "proxy": True}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

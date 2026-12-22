@@ -180,7 +180,29 @@ function show(el) {
 function hide() { clearTimeout(timer); current = null; tipEl?.classList.remove('show'); }
 
 function target(e) { return e.target.closest?.('[data-tip], [title]'); }
+// Touch has no hover: press and hold shows an element's help, and a plain tap does for things that do nothing else.
+const TAPPABLE = 'a, button, input, select, textarea, label, summary, [data-action], [data-sort], [data-pid], [data-team]';
+let lastTouch = -Infinity, held = false, startX = 0, startY = 0;
+const touching = () => performance.now() - lastTouch < 1000;   // browsers fake mouse and focus events after a tap
+document.addEventListener('touchstart', e => {
+  lastTouch = performance.now();
+  held = false;
+  hide();
+  const el = target(e);
+  if (!el || e.touches.length > 1 || e.target.closest('input, select, textarea')) return;
+  startX = e.touches[0].clientX; startY = e.touches[0].clientY;
+  timer = setTimeout(() => { held = true; show(el); }, 450);
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  if (Math.hypot(t.clientX - startX, t.clientY - startY) > 10) hide();
+}, { passive: true });
+document.addEventListener('touchend', () => { lastTouch = performance.now(); clearTimeout(timer); });
+document.addEventListener('touchcancel', () => { lastTouch = performance.now(); clearTimeout(timer); });
+document.addEventListener('contextmenu', e => { if (touching() || held) { if (target(e) && !e.target.closest('input, textarea')) e.preventDefault(); } });
+
 document.addEventListener('mouseover', e => {
+  if (touching()) return;
   const el = target(e);
   if (el === current) return;
   hide();
@@ -188,7 +210,12 @@ document.addEventListener('mouseover', e => {
   current = el;
   timer = setTimeout(() => show(el), 280);
 });
-document.addEventListener('focusin', e => { const el = target(e); if (el) { hide(); current = el; timer = setTimeout(() => show(el), 400); } });
-document.addEventListener('focusout', hide);
+document.addEventListener('focusin', e => { if (touching()) return; const el = target(e); if (el) { hide(); current = el; timer = setTimeout(() => show(el), 400); } });
+document.addEventListener('focusout', () => { if (!touching()) hide(); });
 document.addEventListener('scroll', hide, true);
-document.addEventListener('click', hide, true);
+document.addEventListener('click', e => {
+  if (held) { held = false; e.preventDefault(); e.stopImmediatePropagation(); return; }   // end of a press-and-hold, not a tap
+  hide();
+  const el = touching() && !e.target.closest(TAPPABLE) && target(e);
+  if (el) show(el);
+}, true);

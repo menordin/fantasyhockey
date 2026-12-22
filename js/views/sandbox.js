@@ -111,15 +111,15 @@ export function render() {
 
         <section class="card">
           <h3>Sandbox roster <span class="muted small">${after.length} players (${before.length} committed)</span></h3>
-          ${after.length ? `<div class="tablewrap"><table class="grid compact">
+          ${after.length ? `<div class="tablewrap"><table class="grid compact rowcards">
             <thead><tr><th title="Trade away">⇄</th><th>Player</th><th>Team</th><th>Pos</th><th>Div</th><th>GP</th><th>P / W</th><th>Value</th><th>Status</th><th></th></tr></thead>
             <tbody>${rosterRows.map(p => `<tr class="${before.includes(p.id) ? '' : 'added'}">
-              <td><input type="checkbox" data-change="trade-out" value="${p.id}" ${tOut.includes(p.id) ? 'checked' : ''} aria-label="Trade away ${esc(p.name)}"></td>
-              <td>${plink(p)} ${injBadge(p)} ${ppChip(p.role)}</td><td>${teamChip(p.team)}</td><td>${posLabel(p)}</td><td class="tiny">${esc(div(p.id))}</td>
-              <td class="num">${fmt.num(p.proj?.gp)}</td><td class="num">${p.pos === 'G' ? fmt.num(p.proj?.w) + ' W' : fmt.num(p.proj?.p)}</td>
-              <td class="num strong">${fmt.num(valueOf(p)?.vorp, 1)}</td>
+              <td class="c-lead"><input type="checkbox" data-change="trade-out" value="${p.id}" ${tOut.includes(p.id) ? 'checked' : ''} aria-label="Trade away ${esc(p.name)}"></td>
+              <td class="c-main">${plink(p)} ${injBadge(p)} ${ppChip(p.role)}</td><td>${teamChip(p.team)}</td><td>${posLabel(p)}</td><td class="tiny">${esc(div(p.id))}</td>
+              <td class="num" data-l="GP">${fmt.num(p.proj?.gp)}</td><td class="num"${p.pos === 'G' ? '' : ' data-l="P"'}>${p.pos === 'G' ? fmt.num(p.proj?.w) + ' W' : fmt.num(p.proj?.p)}</td>
+              <td class="num strong" data-l="Value">${fmt.num(valueOf(p)?.vorp, 1)}</td>
               <td>${before.includes(p.id) ? '' : '<span class="badge good">new</span>'}${disparityFlags(p).length ? `<span class="badge warn" title="${esc(disparityFlags(p).map(f => f.text).join('\n'))}">flag</span>` : ''}</td>
-              <td><button class="sm" data-action="sb-drop" data-id="${p.id}">Drop</button></td></tr>`).join('')}</tbody></table></div>`
+              <td class="c-act"><button class="sm" data-action="sb-drop" data-id="${p.id}">Drop</button></td></tr>`).join('')}</tbody></table></div>`
             : '<p class="muted">Your roster is empty. Draft players in Draft mode, set your roster in Commit → “Sync with league”, or add players here.</p>'}
           ${after.some(id => !D.byId.has(id)) ? `<p class="flag warn">${after.filter(id => !D.byId.has(id)).length} rostered player(s) are missing from the current data and are left out of totals.</p>` : ''}
           ${before.filter(id => !after.includes(id)).length ? `<p class="small">Leaving: ${before.filter(id => !after.includes(id) && D.byId.has(id)).map(id => plink(D.byId.get(id))).join(', ')}</p>` : ''}

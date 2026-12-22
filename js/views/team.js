@@ -32,7 +32,7 @@ export function renderTeam(abbrev, { popout = false } = {}) {
   <div class="pane-head">
     ${sel}
     <div class="pane-btns">
-      ${popout ? '' : `<button data-action="pane-popout" title="Open in a separate window">Pop out ↗</button><button data-action="pane-close" title="Hide team pane" aria-label="Close">✕</button>`}
+      ${popout ? '' : `<button class="popbtn" data-action="pane-popout" title="Open in a separate window">Pop out ↗</button><button data-action="pane-close" title="Hide team pane" aria-label="Close">✕</button>`}
     </div>
   </div>
   <div class="pane-body">
@@ -45,7 +45,7 @@ export function renderTeam(abbrev, { popout = false } = {}) {
       <p class="muted tiny">Basis: ${fmt.num(t.outlookScore.ptpct * 100, 1)}% points pace${t.now ? ` (blends ${t.now.gp} GP this season)` : ' (last season)'}, ${fmt.pct(t.outlookScore.xgpct)} 5v5 xGF, core age ${fmt.num(t.outlookScore.avgAge, 1)}.
       Last season ${t.last.w}-${t.last.l}-${t.last.otl}, ${t.last.pts} pts, GD ${fmt.signed(t.last.gd)}.
       As of ${fr.gen ? fmt.dateTime(fr.gen.toISOString(), { weekday: undefined }) : '—'}.</p>
-      ${fr.deadline ? '<p class="flag warn">Trade-deadline window: outlook can flip fast. Standings refresh hourly.</p>' : fr.stale ? '<p class="flag warn">Data hasn’t refreshed for a while. The server’s auto-refresh may be failing (check container logs).</p>' : ''}
+      ${fr.deadline ? '<p class="flag warn">Trade-deadline window: outlook can flip fast. Standings refresh hourly.</p>' : fr.stale ? '<p class="flag warn">Data hasn’t refreshed for a while. The automatic refresh may be failing (check the container logs, or the Actions tab on GitHub).</p>' : ''}
       ${t.coachChange ? `<p class="flag warn">Coaching change: ${esc(t.coachChange)}</p>` : ''}
     </section>
 
@@ -82,9 +82,9 @@ export function renderTeam(abbrev, { popout = false } = {}) {
 
     <section class="card">
       <h3>Role security</h3>
-      <table class="grid compact"><thead><tr><th>Player</th><th>Slot</th><th>Held</th><th>Security</th></tr></thead><tbody>
+      <div class="tablewrap"><table class="grid compact"><thead><tr><th>Player</th><th>Slot</th><th>Held</th><th>Security</th></tr></thead><tbody>
       ${sec.map(p => `<tr><td>${plink(p)}</td><td>${esc(p.role.slot)} ${ppChip(p.role)}</td><td>${p.role.held} yr</td><td>${secChip(p.role)}${p.role.threats.length ? `<div class="tiny muted">${p.role.threats.map(esc).join('<br>')}</div>` : ''}</td></tr>`).join('')}
-      </tbody></table>
+      </tbody></table></div>
       <p class="muted tiny">“Held” = consecutive seasons in the same usage tier (and PP unit) with this team. Coaching changes come from data/overrides.json.</p>
     </section>
 

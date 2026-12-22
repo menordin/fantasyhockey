@@ -44,14 +44,14 @@ function row(p, ds, showPos = true) {
   const n = adpNote(p);
   const gone = p.adp && ds.next && p.adp < ds.next - 0.5 && ds.next !== ds.cur;
   return `<tr class="${gone ? 'likely-gone' : ''}">
-    <td class="num muted">${v.rank}</td>
-    <td>${plink(p)} ${injBadge(p)} ${ppChip(p.role)}</td>
+    <td class="num muted c-lead">${v.rank}</td>
+    <td class="c-main">${plink(p)} ${injBadge(p)} ${ppChip(p.role)}</td>
     <td>${teamChip(p.team)}</td>
     ${showPos ? `<td>${posLabel(p)}</td>` : ''}
-    <td class="num strong">${fmt.num(v.vorp, state.league.format === 'points' ? 0 : 2)}</td>
-    <td class="num">${p.adp ? fmt.num(p.adp, 1) : '—'}</td>
+    <td class="num strong" data-l="Value">${fmt.num(v.vorp, state.league.format === 'points' ? 0 : 2)}</td>
+    <td class="num" data-l="ADP">${p.adp ? fmt.num(p.adp, 1) : '—'}</td>
     <td>${n ? `<span class="adp ${n.kind}" title="${esc(n.text)}">${n.kind === 'discount' ? `Discount ${fmt.signed(n.diff)}` : n.kind === 'reach' ? `Reach ${fmt.signed(n.diff)}` : '≈ ADP'}</span>` : ''}${gone ? '<span class="tiny muted" title="ADP is earlier than your next pick"> likely gone</span>' : ''}</td>
-    <td class="btns"><button class="sm primary" data-action="draft-me" data-id="${p.id}" title="I drafted this player">Mine</button><button class="sm" data-action="draft-other" data-id="${p.id}" title="Another team drafted this player">Taken</button></td>
+    <td class="btns c-act"><button class="sm primary" data-action="draft-me" data-id="${p.id}" title="I drafted this player">Mine</button><button class="sm" data-action="draft-other" data-id="${p.id}" title="Another team drafted this player">Taken</button></td>
   </tr>`;
 }
 
@@ -151,28 +151,29 @@ export function render() {
     <div class="espnbar ${state.espn.error ? 'err' : ''}">${leagueIdFromUrl(state.league.url)
       ? `<b>ESPN</b> ${state.espn.auto ? '<span class="badge good">auto-sync on</span>' : '<span class="badge warn">auto-sync off</span>'} <span class="small">${espnStatus()}</span> <button class="sm" data-action="espn-sync-now">Sync now</button>`
       : '<span class="small">Picks are entered by hand. Paste your ESPN league URL in <a href="#league">League</a> to pull picks automatically.</span>'}</div>
+    <div class="jump" role="navigation" aria-label="Jump to section">${[['avail', 'Available'], ['bypos', 'By position'], ['scarcity', 'Scarcity'], ['weights', 'Weights'], ['myteam', 'My team']].map(([t, l]) => `<button class="sm" data-action="help-jump" data-target="draft-${t}">${l}</button>`).join('')}</div>
     <div class="draft-grid">
       <div>
         ${suggestedPicks(ds, avail)}
-        <section class="card">
+        <section class="card" id="draft-avail">
           <div class="row between wrap"><h3>Best available overall</h3><input type="search" placeholder="Find player…" value="${esc(f)}" data-change="draft-filter" aria-label="Find player"></div>
-          <div class="tablewrap"><table class="grid compact">${head()}<tbody>${visible.slice(0, 25).map(p => row(p, ds)).join('')}</tbody></table></div>
+          <div class="tablewrap"><table class="grid compact rowcards">${head()}<tbody>${visible.slice(0, 25).map(p => row(p, ds)).join('')}</tbody></table></div>
         </section>
-        <div class="posgrid">
-          ${POS.filter(pos => avail.some(p => p.elig.includes(pos))).map(pos => `<section class="card"><h3>${pos}</h3><div class="tablewrap"><table class="grid compact">${head(false)}<tbody>${avail.filter(p => p.elig.includes(pos)).slice(0, 8).map(p => row(p, ds, false)).join('')}</tbody></table></div></section>`).join('')}
+        <div class="posgrid" id="draft-bypos">
+          ${POS.filter(pos => avail.some(p => p.elig.includes(pos))).map(pos => `<section class="card"><h3>${pos}</h3><div class="tablewrap"><table class="grid compact rowcards">${head(false)}<tbody>${avail.filter(p => p.elig.includes(pos)).slice(0, 8).map(p => row(p, ds, false)).join('')}</tbody></table></div></section>`).join('')}
         </div>
       </div>
       <aside>
-        <section class="card">
+        <section class="card" id="draft-scarcity">
           <h3>Scarcity warnings</h3>
           <ul class="plain scarcity">${sc.out.map(s => `<li class="${s.lvl}"><b>${s.label}</b>: ${esc(s.msg)}${s.top.length ? `<div class="tiny muted">Best left: ${s.top.map(p => esc(p.name)).join(', ')}</div>` : ''}</li>`).join('')}</ul>
           ${sc.tiers.length ? `<h4>Tier breaks before your next pick</h4><ul class="plain">${sc.tiers.map(t => `<li class="flag warn">${esc(t)}</li>`).join('')}</ul>` : ''}
         </section>
-        <section class="card">
+        <section class="card" id="draft-weights">
           <h3>Live scoring weights</h3>
           ${weightsPanel()}
         </section>
-        <section class="card">
+        <section class="card" id="draft-myteam">
           <h3>My team <span class="muted small">(${ds.mine.length})</span></h3>
           <div class="needs">${needs(ds)}</div>
           <ul class="plain">${ds.mine.map(p => `<li>${plink(p)} <span class="muted tiny">${posLabel(p)} · ${p.team}</span></li>`).join('') || '<li class="muted small">No picks yet. “Mine” also adds the player to your committed roster.</li>'}</ul>

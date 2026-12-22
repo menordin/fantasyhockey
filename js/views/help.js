@@ -23,7 +23,7 @@ const sec = (id, title, body) => `<section class="card help-sec" id="help-${id}"
 export function render() {
   const L = state.league;
   return `<div class="view-head"><h1>Help</h1>
-    <p class="muted">How fantasy hockey works, how to win at it, and how to use Puck Ledger. Hover any button, column or chip in the app for a short explanation.</p></div>
+    <p class="muted">How fantasy hockey works, how to win at it, and how to use Puck Ledger. Hover any button, column or chip in the app for a short explanation; on a phone or tablet, press and hold it.</p></div>
     <div class="help-grid">
       <nav class="help-toc card" aria-label="Help contents">
         <h3>Contents</h3>
@@ -101,7 +101,7 @@ ${sec('start', SECTIONS[5][1], `
 
 ${sec('draftday', SECTIONS[6][1], `
 <ol>
-  <li><b>ESPN league?</b> Paste the league URL in <a href="#league">League</a> (and for a private league, the espn_s2 and SWID cookies), click <b>Connect</b>, choose your team and click <b>Import roster slots</b>. During the draft, picks then arrive automatically every 15 seconds, your draft slot is set from ESPN’s draft order, and players you pick join your roster. Skip the manual steps below.</li>
+  <li><b>ESPN league?</b> Paste the league URL in <a href="#league">League</a> (and for a private league on a self-hosted copy, the espn_s2 and SWID cookies), click <b>Connect</b>, choose your team and click <b>Import roster slots</b>. During the draft, picks then arrive automatically every 15 seconds, your draft slot is set from ESPN’s draft order, and players you pick join your roster. Skip the manual steps below.</li>
   <li>Otherwise open <a href="#draft">Draft</a> and set <b>Your slot</b>.</li>
   <li>As picks happen, click <b>Taken</b> on players other managers draft and <b>Mine</b>/<b>Draft</b> on yours. Use the search box to find anyone quickly; <b>Undo</b> fixes mistakes.</li>
   <li>When you’re on the clock, read the <b>Suggested pick</b> card: it weighs value under your scoring, open roster slots, whether the player will last to your next pick (ADP), scarcity, injury and regression risk, and explains each factor.</li>

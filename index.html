@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#151d24" media="(prefers-color-scheme: dark)">
   <title>Puck Ledger</title>
   <meta name="description" content="Fantasy hockey draft and in-season roster management: advanced stats, luck indicators, team context, schedule, custom league valuation, roster sandbox.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><ellipse cx='16' cy='20' rx='12' ry='5' fill='%2314b8a6'/><rect x='4' y='12' width='24' height='8' fill='%2314b8a6'/><ellipse cx='16' cy='12' rx='12' ry='5' fill='%235eead4'/></svg>">
@@ -17,6 +19,8 @@
     <main id="main"><p class="muted loading">Loading player data…</p></main>
     <aside id="pane" aria-label="Team context"></aside>
   </div>
+  <nav id="tabbar" aria-label="Main"></nav>
+  <dialog id="more" aria-label="More pages and settings"></dialog>
   <dialog id="profile" aria-label="Player profile"></dialog>
   <script type="module" src="js/main.js"></script>
 </body>

@@ -1,7 +1,7 @@
 import { D, loadData, refreshInjuries, buildWeeks } from './data.js';
 import { state, update, subscribe } from './store.js';
 import { esc, fmt } from './format.js';
-import { $, onSortClick, toast } from './ui.js';
+import { $, $$, onSortClick, toast, isPhone, onPhoneChange, paneOverlays, patchAround } from './ui.js';
 import { renderProfile } from './views/profile.js';
 import { renderTeam } from './views/team.js';
 import * as players from './views/players.js';
@@ -12,6 +12,7 @@ import * as league from './views/league.js';
 import * as settings from './views/settings.js';
 import * as suggestions from './views/suggestions.js';
 import * as help from './views/help.js';
+import { fetchVersion, detectProxy } from './host.js';
 import { applyHelp } from './help.js';
 import { startAutoSync, applyMyEspnRoster, sync as espnSync } from './espn.js';
 import { tzOptions } from './views/settings.js';
@@ -33,13 +34,44 @@ const params = new URLSearchParams(location.search);
 const POPOUT = params.get('pane') === 'team';
 let profileId = null;
 let popWin = null;
+let moreOpen = false;
+let lastView = null;
 
 const view = () => (VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'players');
+
+const badge = n => (n ? ` <span class="count">${n}</span>` : '');
+const viewBadge = k => badge(k === 'commit' ? state.roster.ops.length : k === 'suggestions' ? suggestions.count() : 0);
+const navLink = k => `<a href="#${k}" class="${view() === k ? 'on' : ''}" ${view() === k ? 'aria-current="page"' : ''}>${VIEWS[k].label}${viewBadge(k)}</a>`;
+
+// Phone navigation: four pages used most in the bottom bar, the rest in the More sheet.
+const TABS = { players: ['Players', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.2.8 3.5 2.7 3.5 5.6"/>'],
+  suggestions: ['Suggest', '<path d="M9 18h6M10 21h4M8.5 15C6.5 13.7 5.5 11.8 5.5 9.5a6.5 6.5 0 0 1 13 0c0 2.3-1 4.2-3 5.5z"/>'],
+  draft: ['Draft', '<path d="M4 6l1.5 1.5L8 5M4 12l1.5 1.5L8 11M4 18l1.5 1.5L8 17M12 6h8M12 12h8M12 18h8"/>'],
+  sandbox: ['Sandbox', '<path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/>'] };
+const icon = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+
+function tabbar() {
+  const v = view();
+  return `${Object.entries(TABS).map(([k, [label, d]]) => `<a href="#${k}" class="${v === k ? 'on' : ''}" ${v === k ? 'aria-current="page"' : ''}>${icon(d)}<span>${label}</span>${viewBadge(k)}</a>`).join('')}
+    <button data-action="more-open" class="${TABS[v] ? '' : 'on'}" aria-haspopup="dialog">${icon('<path d="M4 7h16M4 12h16M4 17h16"/>')}<span>${TABS[v] ? 'More' : VIEWS[v].label}</span>${viewBadge('commit')}</button>`;
+}
+
+function renderMore() {
+  const dlg = $('#more');
+  if (!moreOpen) { if (dlg.open) dlg.close(); return; }
+  const s = state.settings;
+  dlg.innerHTML = `<div class="row between"><h2>More</h2><button data-action="more-close" aria-label="Close">✕</button></div>
+    <nav>${Object.keys(VIEWS).filter(k => !TABS[k]).map(navLink).join('')}</nav>
+    <h4>Quick settings</h4>
+    <label class="tz"><span>Timezone</span><select data-change="set:tz">${tzOptions(s.tz)}</select></label>
+    <div class="btnrow"><button data-action="toggle-height">Height: ${s.height === 'cm' ? 'cm' : 'ft-in'}</button><button data-action="toggle-weight">Weight: ${s.weight}</button></div>`;
+  if (!dlg.open) dlg.showModal();
+}
 
 function header() {
   const s = state.settings;
   return `<div class="brand"><span class="logo" aria-hidden="true">◆</span> Puck Ledger <span class="muted small">${esc(D.meta.season)}</span></div>
-    <nav>${Object.entries(VIEWS).map(([k, v]) => `<a href="#${k}" class="${view() === k ? 'on' : ''}">${v.label}${k === 'commit' && state.roster.ops.length ? ` <span class="count">${state.roster.ops.length}</span>` : ''}${k === 'suggestions' ? (n => n ? ` <span class="count">${n}</span>` : '')(suggestions.count()) : ''}</a>`).join('')}</nav>
+    <nav>${Object.keys(VIEWS).map(navLink).join('')}</nav>
     <div class="quick">
       <label class="tz" title="Timezone for game times"><span aria-hidden="true">🕒</span><select data-change="set:tz" aria-label="Timezone">${tzOptions(s.tz)}</select></label>
       <button data-action="toggle-height" title="Height units">${s.height === 'cm' ? 'cm' : 'ft-in'}</button>
@@ -61,12 +93,32 @@ function restoreFocus(f) {
   try { if (f.start != null) el.setSelectionRange(f.start, f.end); } catch { /* not a text input */ }
 }
 
+// Redraw #main, keeping what the user is in the middle of: the focused text field and sideways table scroll.
+function renderMain(typing) {
+  const main = $('#main');
+  const html = VIEWS[view()].render();
+  const same = lastView === view();
+  lastView = view();
+  const scroll = same ? $$('.tablewrap', main).map(w => w.scrollLeft) : [];
+  const a = document.activeElement;
+  const field = same && main.contains(a) && a.dataset.change && a.matches('textarea, input:not([type=checkbox], [type=radio], [type=file])') ? a : null;
+  if (!field || !patchAround(main, html, field, typing)) main.innerHTML = html;
+  $$('.tablewrap', main).forEach((w, i) => { if (scroll[i]) w.scrollLeft = scroll[i]; });
+  const wk = same ? null : $('.sched .selw', main);
+  if (wk) { const w = wk.closest('.tablewrap'); w.scrollLeft = wk.offsetLeft - w.clientWidth / 2; }
+}
+
 let queued = false;
+let inInput = false;       // inside an `input` event handler
+let onlyTyping = true;     // every render request since the last redraw came from typing
 function render() {
+  if (!inInput) onlyTyping = false;
   if (queued) return;
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
+    const typing = onlyTyping;
+    onlyTyping = true;
     const f = captureFocus();
     const paneEl = $('#pane .pane-body');
     const paneScroll = paneEl ? paneEl.scrollTop : 0;
@@ -79,18 +131,20 @@ function render() {
       document.title = `${D.teams[state.ui.team]?.name || 'Team'} · Puck Ledger`;
     } else {
       $('#top').innerHTML = header();
-      $('#main').innerHTML = VIEWS[view()].render();
+      $('#tabbar').innerHTML = tabbar();
+      renderMain(typing);
       const showPane = state.ui.pane;
       document.body.classList.toggle('with-pane', showPane);
       $('#pane').innerHTML = showPane ? renderTeam(state.ui.team) : '';
     }
     const np = $('#pane .pane-body');
     if (np) np.scrollTop = paneScroll;
+    renderMore();
     renderProfileDlg();
     const nd = $('#profile .dlg-body');
     if (nd) nd.scrollTop = dlgScroll;
     applyHelp();
-    restoreFocus(f);
+    if (!document.activeElement?.dataset?.change) restoreFocus(f);
     if (!POPOUT) startAutoSync(() => view() === 'draft');
   });
 }
@@ -110,12 +164,16 @@ function renderProfileDlg() {
 }
 
 function openTeam(abbrev) {
+  // the pane can't be seen under an open profile when it covers the page
+  if (!POPOUT && paneOverlays()) profileId = null;
   update(s => { s.ui.team = abbrev; if (!POPOUT && !(popWin && !popWin.closed)) s.ui.pane = true; });
 }
 
 const GLOBAL_ACTIONS = {
   goto: (_, el) => { location.hash = el.dataset.view; },
   'profile-close': () => { profileId = null; render(); },
+  'more-open': () => { moreOpen = true; render(); },
+  'more-close': () => { moreOpen = false; render(); },
   'reload-app': () => location.reload(),
   'espn-roster': () => { if (confirm('Replace your committed roster with your ESPN roster?')) applyMyEspnRoster(); },
   'espn-sync-now': () => espnSync().then(r => toast(`Synced ${r.picks} picks`)).catch(err => { update(s => { s.espn.error = err.message; }); toast(err.message); }),
@@ -149,7 +207,14 @@ document.addEventListener('click', e => {
 $('#profile').addEventListener('close', () => { profileId = null; });
 $('#profile').addEventListener('click', e => { if (e.target.id === 'profile') { profileId = null; render(); } });
 
+$('#more').addEventListener('close', () => { moreOpen = false; });
+$('#more').addEventListener('click', e => { if (e.target.id === 'more' || e.target.closest('nav a')) { moreOpen = false; render(); } });
+
 function onChange(e) {
+  inInput = e.type === 'input';
+  try { handleChange(e); } finally { inInput = false; }
+}
+function handleChange(e) {
   const el = e.target.closest('[data-change]');
   if (!el) return;
   const key = el.dataset.change;
@@ -169,13 +234,18 @@ function onChange(e) {
 }
 document.addEventListener('input', onChange);
 document.addEventListener('change', onChange);
-window.addEventListener('hashchange', () => { window.scrollTo(0, 0); render(); });
+window.addEventListener('hashchange', () => {
+  window.scrollTo(0, 0);
+  if (isPhone() && state.ui.pane) update(s => { s.ui.pane = false; }, { render: false });
+  render();
+});
 
 subscribe(render);
+onPhoneChange(() => { if (D.players.length) render(); });
 
 (async function boot() {
   try {
-    await loadData();
+    await Promise.all([loadData(), detectProxy()]);
   } catch (e) {
     $('#main').innerHTML = `<div class="card"><h2>Data not found</h2><p>Run <code>python3 scripts/build_data.py</code> to generate <code>data/*.json</code>, then serve this folder over HTTP.</p><pre>${esc(e.message)}</pre></div>`;
     return;
@@ -191,10 +261,10 @@ subscribe(render);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewData(); });
 })();
 
-// New front-end version deployed? (served by scripts/serve.py; absent on plain static hosts)
+// New front-end version deployed? (version.json comes from scripts/serve.py or scripts/build_site.sh)
 let bootVersion = null;
 async function currentVersion() {
-  try { const r = await fetch('version.json', { cache: 'no-cache' }); return r.ok ? (await r.json()).version : null; } catch { return null; }
+  try { return (await fetchVersion()).version || null; } catch { return null; }
 }
 currentVersion().then(v => { bootVersion = v; });
 
